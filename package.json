@@ -30,7 +30,7 @@
       "package.json"
     ],
     "extraResources": [
-      { "from": "backend", "to": "backend", "filter": ["**/*", "!**/__pycache__/**", "!.env"] },
+      { "from": "backend", "to": "backend", "filter": ["**/*", "!**/__pycache__/**", "!**/.env*", "!settings.json", "!reference.jpg", "!last_cad_generation.json"] },
       { "from": "public", "to": "public" },
       { "from": "vendor", "to": "vendor", "filter": ["**/*", "!**/node_modules/**", "!**/.git/**"] },
       { "from": "scripts", "to": "scripts", "filter": ["*.py"] },
