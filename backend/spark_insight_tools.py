@@ -101,7 +101,8 @@ def git_state():
 def _fetch_loopback(path):
     base = f"http://127.0.0.1:{os.environ.get('SPARK_BACKEND_PORT') or 8000}"
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(base + path, timeout=HTTP_TIMEOUT) as response:
+    timeout = 1.5 if path.startswith("/status/") else HTTP_TIMEOUT
+    with opener.open(base + path, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
 
 

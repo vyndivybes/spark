@@ -47,6 +47,8 @@ from kasa_agent import KasaAgent
 # Create a Socket.IO server
 sio = socketio.AsyncServer(async_mode='asgi', cors_allowed_origins='*', max_http_buffer_size=3_000_000)
 app = FastAPI()
+from spark_http_security import localhost_security_middleware
+app.middleware("http")(localhost_security_middleware)
 app_socketio = socketio.ASGIApp(sio, app)
 
 import signal
@@ -677,37 +679,21 @@ async def whatsapp_session_status():
     return {key: result[key] for key in ('ok', 'state', 'chat_reading_available', 'sending_enabled') if key in result}
 
 
+from spark_status_routes import telegram_status_payload, create_health_router
+
+
 def _telegram_status_payload():
     """Non-secret Telegram health for the local cockpit and HTTP status."""
-    worker = spark_telegram_worker
-    if worker is None:
-        return {"ok": True, "configured": False, "state": "unconfigured",
-                "polling": False, "transport": "long_polling",
-                "message": "Telegram is not enrolled on this PC."}
-    try:
-        status_data = worker.status()
-    except Exception:
-        return {"ok": False, "configured": True, "state": "error",
-                "polling": False, "transport": "long_polling",
-                "message": "Telegram status is temporarily unavailable."}
-    allowed = (
-        "state", "polling", "configured", "token_present", "bot_username",
-        "authorized_chat_id", "pairing", "last_poll", "last_inbound",
-        "last_outbound", "last_failure", "consecutive_failures",
-        "processed_updates", "model", "voice", "started_at", "conversation",
-        "delivery", "offset", "last_digest",
-    )
-    payload = {key: status_data[key] for key in allowed if key in status_data}
-    payload.update(ok=True, transport="long_polling",
-                   commands=["start", "help", "status", "digest", "missions",
-                             "agents", "integrations", "memory"])
-    return payload
+    return telegram_status_payload(spark_telegram_worker)
 
 
 @app.get('/status/telegram')
 async def telegram_status():
     """Read-only Telegram health. Never returns the bot token or messages."""
     return _telegram_status_payload()
+
+
+app.include_router(create_health_router(status))
 
 
 @sio.event
@@ -914,6 +900,15 @@ async def connect(sid, environ):
     await sio.emit('audio_transport_config', {'mode': AUDIO_TRANSPORT, 'provider': cloud_provider(),
         'groq_vision_available': os.environ.get("SPARK_GROQ_VISION_ENABLED") == "1"}, room=sid)
     await sio.emit('status', {'msg': 'Connected to SPARK Core backend'}, room=sid)
+    try:
+        if audio_loop and getattr(audio_loop, 'project_manager', None):
+            active_project = audio_loop.project_manager.current_project
+        else:
+            from project_manager import ProjectManager
+            active_project = ProjectManager(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).current_project
+        await sio.emit('project_update', {'project': active_project}, room=sid)
+    except Exception:
+        pass
     if cloud_provider() == "groq":
         await sio.emit('ai_status', {
             'state': 'idle', 'model': groq_model(),

@@ -1,13 +1,14 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {layoutBrain, voiceBands, NODE_COLORS, SPECTRUM_COLORS} from '../utils/brainGalaxy.mjs';
+import {computeSpeakPower, drawJarvisSpeakOrb} from '../utils/jarvisSpeakOrb.mjs';
 
-export default function Visualizer({graph, graphError='', getSpectrum, isListening=false, width=600, height=400, active=true}) {
+export default function Visualizer({graph, graphError='', getSpectrum, isListening=false, intensity=0, width=600, height=400, active=true}) {
     const mount=useRef(null), host=useRef(null), caption=useRef(null);
-    const signal=useRef({getSpectrum,isListening});
+    const signal=useRef({getSpectrum,isListening,intensity});
     const [unavailable,setUnavailable]=useState(false);
     const [hover,setHover]=useState(null);
     const model=useMemo(()=>layoutBrain(graph),[graph]);
-    useEffect(()=>{signal.current={getSpectrum,isListening};},[getSpectrum,isListening]);
+    useEffect(()=>{signal.current={getSpectrum,isListening,intensity};},[getSpectrum,isListening,intensity]);
     useEffect(()=>{
         if(!active)return undefined;
         const canvas=mount.current, element=host.current;
@@ -138,8 +139,11 @@ export default function Visualizer({graph, graphError='', getSpectrum, isListeni
                     ctx.fillRect(cx-49+i*28+k*3,cy+Math.min(w,h)*.12-bar,1.5,bar);
                 }
             }
+            // Spinning JARVIS-style HUD reactor orb driven by speech intensity & bands.
+            const speakPower = computeSpeakPower(signal.current.intensity, bands);
+            drawJarvisSpeakOrb(ctx, cx, cy, Math.min(w, h) * 0.31, t, speakPower, bands, reduced.matches);
             ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
-            if(caption.current)caption.current.textContent=unavailable?'Visualization unavailable':signal.current.isListening?(energy>.025?'VOICE FREQUENCIES · LIVE':'MIC ENABLED · AWAITING VOICE'):'MIC MUTED · GALAXY DRIFT';
+            if(caption.current)caption.current.textContent=unavailable?'Visualization unavailable':signal.current.isListening?(energy>.025?'Speaking':'Listening…'):'Standby';
         };
         frame=requestAnimationFrame(draw);
         return ()=>{cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerleave',leave);};
@@ -150,7 +154,7 @@ export default function Visualizer({graph, graphError='', getSpectrum, isListeni
         <div className="galaxy-wordmark" aria-label="SPARK"><div className="galaxy-wordmark-depth" aria-hidden="true">{[0,1,2,3,4,5].map(i=><span key={i} style={{transform:`translateZ(${-i*2}px)`}}>SPARK</span>)}</div><strong>SPARK</strong><small>NEURAL UNIVERSE</small></div>
         {hover&&<div className="galaxy-node-detail"><strong>{hover.label}</strong><span>{hover.type} · {hover.degree} connections</span></div>}
         <div className="galaxy-provenance">{graph?.nodes?.length?`${graph.source} · ${graph.nodes.length} nodes · ${graph.edges.length} links`:graphError||'No brain graph loaded'}</div>
-        <span ref={caption} className="spatial-core-caption">{unavailable?'Visualization unavailable':'MIC MUTED · GALAXY DRIFT'}</span>
+        <span ref={caption} className="spatial-core-caption">{unavailable?'Visualization unavailable':'Standby'}</span>
         <div className="galaxy-frequency-key" aria-label="Voice frequency colours">{['80–300 Hz','300–1500 Hz','1.5–5 kHz','5–10 kHz'].map((label,i)=><span key={label} style={{color:SPECTRUM_COLORS[i]}}>{label}</span>)}</div>
     </div>;
 }

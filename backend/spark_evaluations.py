@@ -18,6 +18,7 @@ Honesty rules:
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import re
 import sqlite3
@@ -192,6 +193,7 @@ class Evaluations:
     def __init__(self, root, *, clock=time.time):
         self.root = Path(root) / "evaluations"
         self.clock = clock
+        self._seq = itertools.count(1)
         if self.root.is_symlink():
             raise EvaluationError("Linked evaluation storage is prohibited.")
         self.candidates = {}
@@ -259,7 +261,7 @@ class Evaluations:
             else:
                 failures.append({"id": case["id"], "reason": reason})
         total = len(cases)
-        key = "e-" + str(int(self.clock() * 1_000_000))
+        key = f"e-{int(self.clock() * 1_000_000)}-{next(self._seq)}"
         record = {"key": key, "candidate": name, "suite": suite,
                   "passed": passed, "total": total,
                   "pass_rate": passed / total if total else 0.0,

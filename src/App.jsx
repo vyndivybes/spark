@@ -6,7 +6,7 @@ import socket from './sparkSocket.mjs';
 import Visualizer from './components/Visualizer';
 import TopAudioBar from './components/TopAudioBar';
 const CadWindow = deferredPanel(() => import('./components/CadWindow'));
-import BrowserWindow from './components/BrowserWindow';
+const BrowserWindow = deferredPanel(() => import('./components/BrowserWindow'));
 import ChatModule from './components/ChatModule';
 import ToolsModule from './components/ToolsModule';
 import {BrowserEchoAudio} from './audio/BrowserEchoAudio.mjs';
@@ -17,13 +17,13 @@ import { Mic, MicOff, Settings, X, Minus, Power, Video, VideoOff, Layout, Hand, 
 // MemoryPrompt removed - memory is now actively saved to project
 import ConfirmationPopup from './components/ConfirmationPopup';
 import AuthLock from './components/AuthLock';
-import KasaWindow from './components/KasaWindow';
-import PrinterWindow from './components/PrinterWindow';
-import SettingsWindow from './components/SettingsWindow';
+const KasaWindow = deferredPanel(() => import('./components/KasaWindow'));
+const PrinterWindow = deferredPanel(() => import('./components/PrinterWindow'));
+const SettingsWindow = deferredPanel(() => import('./components/SettingsWindow'));
 const SystemCenter = deferredPanel(() => import('./components/SystemCenter'));
 const HealthConnectPanel = deferredPanel(() => import('./components/HealthConnectPanel'));
 const ReaAuditPanel = deferredPanel(() => import('./components/ReaAuditPanel'));
-import FocusPanel from './components/FocusPanel';
+const FocusPanel = deferredPanel(() => import('./components/FocusPanel'));
 const SparkRecordsPanel = deferredPanel(() => import('./components/SparkRecordsPanel'));
 const CommandCenter = deferredPanel(() => import('./components/CommandCenter'));
 import EvolutionActivity from './components/EvolutionActivity';
@@ -32,6 +32,8 @@ import './dashboard.css';
 import './holographic.css';
 import ReminderToast from './components/ReminderToast';
 import {formatHealthReport, formatTranscript} from './utils/sessionTools.mjs';
+import {getIpcRenderer} from './utils/electronBridge.mjs';
+import AntigravityBackdrop from './components/AntigravityBackdrop';
 
 
 function deferredPanel(load) {
@@ -39,9 +41,9 @@ function deferredPanel(load) {
     return props => <React.Suspense fallback={<div role="status" className="p-4 text-cyan-100">Loading panel…</div>}><Panel {...props}/></React.Suspense>;
 }
 
-const { ipcRenderer } = window.require('electron');
-const loadLocalRecords=()=>ipcRenderer.invoke('spark:local-records');
-ipcRenderer.invoke('spark:workspace-token').then(token=>{socket.workspaceToken=token;}).catch(()=>{});
+const ipcRenderer = getIpcRenderer();
+const loadLocalRecords=()=>ipcRenderer ? ipcRenderer.invoke('spark:local-records') : Promise.resolve([]);
+ipcRenderer?.invoke('spark:workspace-token').then(token=>{socket.workspaceToken=token;}).catch(()=>{});
 
 function App() {
     const [showSparkData,setShowSparkData]=useState(false);
@@ -529,8 +531,7 @@ function App() {
                 // The Electron main process enforces cockpit identity, a local
                 // host and the SPARK_VOICE_PROVIDER opt-in. The renderer holds
                 // no bearer key and never directly fetches VoiceStudio.
-                let ipc;
-                try { ipc = window.require?.('electron')?.ipcRenderer; } catch (_) {}
+                const ipc = getIpcRenderer();
                 speaker = new VoiceStudioSpeech({
                     ...speechOptions,
                     render: ipc?.invoke ? text => ipc.invoke('spark:voicestudio:render', text) : undefined
@@ -1775,6 +1776,7 @@ function App() {
     return (
         <div className={`spark-cockpit ${showWorkspace ? 'command-mode' : 'voice-mode'} ${isModularMode ? 'modular-mode' : ''} h-screen w-screen text-cyan-100 overflow-hidden flex flex-col relative selection:bg-amber-700 selection:text-white`}>
 
+            <AntigravityBackdrop />
             <EvolutionActivity socket={socket}/>
             {/* --- PREMIUM UI LAYER --- */}
 
@@ -1826,31 +1828,24 @@ function App() {
 
             {/* Top Bar (Draggable) */}
             <div className="spark-toolbar z-50 flex items-center justify-between p-2 border-b border-cyan-500/20 bg-black/40 backdrop-blur-md select-none sticky top-0" style={{ WebkitAppRegion: 'drag' }}>
-                <div className="spark-brand flex items-center gap-4 pl-2">
-                    <h1 className="text-xl font-bold tracking-[0.2em] text-cyan-400 drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]">
+                <div className="spark-brand flex items-center gap-3 pl-2">
+                    <h1 className="text-lg font-semibold tracking-[0.22em] text-cyan-300">
                         SPARK
                     </h1>
-                    <div className="text-[10px] text-cyan-700 border border-cyan-900 px-1 rounded">
-                        PERSONAL WORKSPACE
-                    </div>
-                    {/* FPS Counter */}
-                    {isVideoOn && (
-                        <div className="text-[10px] text-green-500 border border-green-900 px-1 rounded ml-2">
-                            FPS: {fps}
+                    {isModularMode && isVideoOn && (
+                        <div className="text-[10px] text-green-400/80 border border-green-900/60 px-1.5 rounded">
+                            {fps} fps
                         </div>
                     )}
-                    {/* Connected Printers Count */}
                     {printerCount > 0 && (
-                        <div className="flex items-center gap-1.5 text-[10px] text-green-400 border border-green-500/30 bg-green-500/10 px-2 py-0.5 rounded ml-2">
-                            <Printer size={10} className="text-green-400" />
-                            <span>{printerCount} Printer{printerCount !== 1 ? 's' : ''}</span>
+                        <div className="flex items-center gap-1 text-[11px] text-green-400/90 px-2 py-0.5 rounded bg-green-500/10">
+                            <Printer size={11} />
+                            <span>{printerCount}</span>
                         </div>
                     )}
-                    {/* Connected Smart Devices Count */}
                     {kasaDevices.length > 0 && (
-                        <div className="flex items-center gap-1.5 text-[10px] text-yellow-400 border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 rounded ml-2">
-                            <span>💡</span>
-                            <span>{kasaDevices.length} Device{kasaDevices.length !== 1 ? 's' : ''}</span>
+                        <div className="flex items-center gap-1 text-[11px] text-yellow-300/90 px-2 py-0.5 rounded bg-yellow-500/10">
+                            <span>{kasaDevices.length} lights</span>
                         </div>
                     )}
                 </div>
@@ -1861,17 +1856,17 @@ function App() {
                 </div>
 
                 <div className="cockpit-navigation" style={{WebkitAppRegion:'no-drag'}}>
-                    <details className="cockpit-launcher"><summary>Workspace tools <span>⌄</span></summary>
-                <nav onClick={event=>{if(event.target.closest('button')) event.currentTarget.closest('details').open=false;}} aria-label="Spark navigation" className="spark-nav-actions flex items-center gap-2 pr-2" style={{ WebkitAppRegion: 'no-drag' }}>
+                    <details className="cockpit-launcher"><summary>Tools <span>⌄</span></summary>
+                <nav onClick={event=>{if(event.target.closest('button')) event.currentTarget.closest('details').open=false;}} aria-label="Spark navigation" className="spark-nav-actions flex items-center gap-1.5 pr-2" style={{ WebkitAppRegion: 'no-drag' }}>
                     <button
                         type="button"
                         onClick={()=>setShowExperiences(open=>!open)}
                         aria-expanded={showExperiences}
                         aria-controls="spark-experience-panel"
                         className="spark-launch-button"
-                        title="Open SPARK local records and connected tools"
+                        title="Apps and integrations"
                     >
-                        <Hand size={15} /> EXPERIENCE DECK
+                        <Hand size={14} /> Experience Deck
                     </button>
                     <button type="button"
                         onClick={() => {
@@ -1881,10 +1876,9 @@ function App() {
                         }}
                         aria-expanded={showSystems}
                         aria-controls="spark-systems-panel"
-                        className="flex items-center gap-2 rounded-lg border border-cyan-700/70 px-3 py-2
-                            text-sm font-semibold tracking-wide text-cyan-200 hover:bg-cyan-900/50"
-                        title="System diagnostics and session export">
-                        <Activity size={17}/> SYSTEMS
+                        className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
+                        title="System status and export">
+                        <Activity size={14}/> Systems
                     </button>
                     <button type="button"
                         onClick={() => {
@@ -1894,9 +1888,9 @@ function App() {
                         }}
                         aria-expanded={showPhoneWatch}
                         aria-controls="spark-phone-watch-panel"
-                        className="flex items-center gap-2 rounded-lg border border-cyan-700/70 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-900/50"
-                        title="Import activity from Android Health Connect">
-                        <Activity size={17}/> PHONE / WATCH
+                        className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
+                        title="Phone & watch activity">
+                        <Activity size={14}/> PHONE / WATCH
                     </button>
                     <button type="button" onClick={() => {
                             setShowReaAudit(v => !v);
@@ -1906,9 +1900,9 @@ function App() {
                         }}
                         aria-expanded={showReaAudit}
                         aria-controls="spark-rea-audit-panel"
-                        className="flex items-center gap-2 rounded-lg border border-cyan-700/70 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-900/50"
-                        title="Inspect prior local REA evidence — read only">
-                        <Search size={17}/> REA AUDIT
+                        className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
+                        title="Saved local reports">
+                        <Search size={14}/> REA AUDIT
                     </button>
                     <button type="button"
                         onClick={() => {
@@ -1920,9 +1914,9 @@ function App() {
                         }}
                         aria-expanded={showFocus}
                         aria-controls="spark-focus-panel"
-                        className="flex items-center gap-2 rounded-lg border border-cyan-700/70 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-900/50"
-                        title="Focus timer — runs locally, no window monitoring">
-                        <Timer size={17}/> FOCUS
+                        className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
+                        title="Focus timer">
+                        <Timer size={14}/> FOCUS
                     </button>
 
                 </nav>                    </details>
@@ -1936,9 +1930,9 @@ function App() {
                         }}
                         aria-expanded={showWorkspace}
                         aria-controls="spark-workspace-panel"
-                        className="flex items-center gap-2 rounded-lg border border-cyan-700/70 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-900/50"
-                        title="Real ARKUS offline project knowledge and Skill Forge">
-                        <Search size={17}/> DASHBOARD
+                        className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
+                        title="Workspace and knowledge">
+                        <Layout size={14}/> DASHBOARD
                     </button>                </div>
                 <div className="spark-window-actions flex items-center gap-2" style={{WebkitAppRegion:'no-drag'}}>
                     {/* Live Clock */}

@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-const config = JSON.parse(readFileSync(new URL('../opencode.json', import.meta.url), 'utf8'));
-const guide = readFileSync(new URL('../docs/development/stitch-chrome-devtools.md', import.meta.url), 'utf8');
-const skill = readFileSync(new URL('../.agents/skills/stitch-design-workflow/SKILL.md', import.meta.url), 'utf8');
+const read = (relPath) => readFileSync(new URL(relPath, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const config = JSON.parse(read('../opencode.json'));
+const guide = read('../docs/development/stitch-chrome-devtools.md');
+const skill = read('../.agents/skills/stitch-design-workflow/SKILL.md');
 
 test('Chrome DevTools MCP remains isolated, telemetry opt-out and dev-only', () => {
   const chrome = config.mcp['chrome-devtools'];

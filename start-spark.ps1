@@ -250,14 +250,33 @@ if (-not (Test-Path '.\node_modules\electron')) {
     & npm.cmd ci --no-fund
     if ($LASTEXITCODE -ne 0) { throw 'SPARK Node dependency installation failed.' }
 }
+if (-not (Test-Path '.\node_modules\electron\dist\electron.exe')) {
+    Write-Warning 'Electron binary missing (npm may have skipped install scripts). Running esbuild/electron install...'
+    if (Test-Path '.\node_modules\esbuild\install.js') { & node '.\node_modules\esbuild\install.js' }
+    if (Test-Path '.\node_modules\electron\install.js') { & node '.\node_modules\electron\install.js' }
+    if (-not (Test-Path '.\node_modules\electron\dist\electron.exe')) {
+        throw 'Electron binary is still missing at node_modules\electron\dist\electron.exe.'
+    }
+}
 
-# Graphify architecture graph: build once if missing so the query_spark_graph
-# voice tool has a real graph to answer from. Rebuild is opt-in (see README).
+# Graphify architecture graph: build once if missing and graphify is installed.
 if (-not (Test-Path '.\graphify-out\graph.json')) {
-    Write-Host 'Building SPARK Graphify architecture graph (first run)...' -ForegroundColor Cyan
-    & $venvPython -m graphify update . --code-only 2>&1 | ForEach-Object { Write-Host "[graphify] $_" }
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path '.\graphify-out\graph.json')) {
-        Write-Warning 'Graphify graph build failed. query_spark_graph will report "MCP unavailable" until it is rebuilt.'
+    & $venvPython -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('graphify') else 1)"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'Optional Graphify module is not installed; skipping architecture graph build.'
+    } else {
+        Write-Host 'Building SPARK Graphify architecture graph (first run)...' -ForegroundColor Cyan
+        $prevErrorAction = $ErrorActionPreference
+        try {
+            # Native stderr with 2>&1 raises a terminating NativeCommandError when ErrorActionPreference is Stop.
+            $ErrorActionPreference = 'Continue'
+            & $venvPython -m graphify update . --code-only 2>&1 | ForEach-Object { Write-Host "[graphify] $_" }
+        } finally {
+            $ErrorActionPreference = $prevErrorAction
+        }
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path '.\graphify-out\graph.json')) {
+            Write-Warning 'Graphify graph build failed. query_spark_graph will report "MCP unavailable" until it is rebuilt.'
+        }
     }
 }
 $graphitiPython = $null

@@ -1,13 +1,14 @@
 import React, {useState, useEffect} from 'react';
 import {Activity, X, Smartphone, Watch, ClipboardPaste, ShieldCheck} from 'lucide-react';
 import {parseHealthConnectSummary} from '../utils/healthConnectSummary.mjs';
+import {getIpcRenderer} from '../utils/electronBridge.mjs';
 
 /* Activity import remains user-selected and in panel memory. Optional USB
  * companion transfer is polled only while this panel is open, never cloud
  * uploaded or written to the company's systems.
  */
 function phoneUsbIpc() {
-  try {return window.require?.('electron')?.ipcRenderer || null;} catch {return null;}
+  return getIpcRenderer();
 }
 export default function HealthConnectPanel({onClose}) {
   const [raw,setRaw]=useState('');

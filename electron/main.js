@@ -86,8 +86,9 @@ function createWindow() {
         height: 1080,
         ...(windowIcon ? { icon: windowIcon } : {}),
         webPreferences: {
-            nodeIntegration: true,
-            contextIsolation: false, // For simple IPC/Socket.IO usage
+            nodeIntegration: false,
+            contextIsolation: true,
+            preload: path.join(__dirname, 'preload.cjs'),
             autoplayPolicy: 'no-user-gesture-required',
         },
         backgroundColor: '#0b1220',
@@ -301,6 +302,20 @@ app.whenReady().then(async () => {
         if (parsed.protocol !== 'https:' || !parsed.hostname ||
             parsed.username || parsed.password) {
             throw new Error('Only HTTPS grounded sources may open.');
+        }
+        return shell.openExternal(parsed.href);
+    });
+    ipcMain.handle('spark:open-external', async (event, url) => {
+        if (!mainWindow || event.sender.id !== mainWindow.webContents.id ||
+            typeof url !== 'string' || url.length > 2048) {
+            throw new Error('External URL not allowed.');
+        }
+        let parsed;
+        try { parsed = new URL(url); }
+        catch { throw new Error('Invalid external URL.'); }
+        if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+            !parsed.hostname || parsed.username || parsed.password) {
+            throw new Error('Only HTTP(S) URLs may open externally.');
         }
         return shell.openExternal(parsed.href);
     });

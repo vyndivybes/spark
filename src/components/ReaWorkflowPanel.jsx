@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {getIpcRenderer} from '../utils/electronBridge.mjs';
 const button='rounded-lg border border-cyan-600/50 px-3 py-2 text-sm disabled:opacity-40';
 const input='w-full rounded-lg border border-white/20 bg-slate-900 p-2 text-sm';
 export default function ReaWorkflowPanel({socket,project}){
@@ -27,7 +28,7 @@ export default function ReaWorkflowPanel({socket,project}){
   socket?.on('workspace_result',receive);return()=>{socket?.off('workspace_result',receive);clearTimeout(timer.current);};
  },[socket,project]);
  async function preview(action){
-  try{setBusy(true);const ipc=window.require?.('electron')?.ipcRenderer;if(!ipc)throw Error('Preview requires the SPARK desktop app.');
+  try{setBusy(true);const ipc=getIpcRenderer();if(!ipc)throw Error('Preview requires the SPARK desktop app.');
    const result=await ipc.invoke('spark:rea-preview',{action,project,id:report.id});setNotice(JSON.stringify(result));
   }catch(e){setNotice(e.message);}finally{setBusy(false);}
  }
