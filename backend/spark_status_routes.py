@@ -65,6 +65,7 @@ def create_health_router(status_provider):
 
     @router.get("/providers/health")
     async def providers_health():
+        import asyncio
         from spark_openrouter import OpenRouterClient
         from spark_local_llm import OllamaClient
         from spark_deepseek_harness import deepseek_harness_status
@@ -72,12 +73,16 @@ def create_health_router(status_provider):
         base = await status_provider()
         openrouter = OpenRouterClient()
         ollama = OllamaClient()
+        ollama_health, dsh_health = await asyncio.gather(
+            asyncio.to_thread(ollama.health),
+            asyncio.to_thread(deepseek_harness_status),
+        )
         return {
             "gemini_configured": bool(base.get("gemini_configured")),
             "groq_configured": bool(base.get("groq_configured")),
             "openrouter_configured": openrouter.configured(),
-            "ollama": ollama.health(),
-            "deepseek_harness": deepseek_harness_status(),
+            "ollama": ollama_health,
+            "deepseek_harness": dsh_health,
         }
 
     @router.get("/agents/deepseek-harness")
