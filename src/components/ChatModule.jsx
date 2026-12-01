@@ -6,7 +6,7 @@ const ChatModule = ({
     inputValue,
     setInputValue,
     handleSend,
-    isConnected, isMuted, isVideoOn, onToggleMicrophone, onToggleVideo, deviceTools,
+    isConnected, isMuted, isVideoOn, cameraPending, cameraPreview, onToggleMicrophone, onToggleVideo, deviceTools,
     onOpenSource,
     isModularMode,
     activeDragElement,
@@ -29,7 +29,7 @@ const ChatModule = ({
         <div
             id="chat"
             onMouseDown={onMouseDown}
-            className={`absolute px-6 py-4 pointer-events-auto transition-all duration-200 
+            className={`absolute px-6 py-4 pointer-events-auto transition-all duration-200 ${isVideoOn ? 'has-camera' : ''} 
             backdrop-blur-xl bg-black/40 border border-white/10 shadow-2xl rounded-2xl
             ${isModularMode ? (activeDragElement === 'chat' ? 'ring-2 ring-green-500' : 'ring-1 ring-yellow-500/30') : ''}
         `}
@@ -71,6 +71,7 @@ const ChatModule = ({
                 <div ref={messagesEndRef} />
             </div>
 
+            {cameraPreview}
             <form onSubmit={handleSend} className="spark-conversation-composer unified-composer">
                 <input
                     type="text"
@@ -82,7 +83,7 @@ const ChatModule = ({
                 />
                 <div className="unified-composer-actions">
                     {deviceTools}
-                    <button type="button" className="unified-input-action" onClick={onToggleVideo} aria-label={isVideoOn?'Turn camera off':'Open local camera'} title={isVideoOn?'Turn camera off':'Open local camera'} aria-pressed={isVideoOn}>{isVideoOn?<Video size={19}/>:<VideoOff size={19}/>}</button>
+                    <button type="button" className="unified-input-action" onClick={onToggleVideo} aria-label={cameraPending?'Cancel camera request':isVideoOn?'Turn camera off':'Open local camera'} title={cameraPending?'Cancel camera request':isVideoOn?'Turn camera off':'Open local camera'} aria-pressed={isVideoOn} data-pending={cameraPending || undefined}>{isVideoOn?<Video size={19}/>:<VideoOff size={19}/>}</button>
                     <button type="button" className="unified-input-action" onClick={onToggleMicrophone} aria-label={!isConnected?'Start voice session':isMuted?'Unmute microphone':'Mute microphone'} title={!isConnected?'Start voice session':isMuted?'Unmute microphone':'Mute microphone'} aria-pressed={isConnected&&!isMuted}>{isConnected&&!isMuted?<Mic size={19}/>:<MicOff size={19}/>}</button>
                     <button type="submit" className="unified-input-action unified-send" aria-label="Send message" disabled={!inputValue.trim()}><ArrowUp size={19}/></button>
                 </div>
