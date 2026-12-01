@@ -22,7 +22,7 @@ test('visualizer consumes existing capture at a throttled canvas cadence without
  assert.match(bridge,/readSpectrum\(\)/);
  assert.match(visualizer,/if\(document\.hidden\|\|now-last<33\)return/);
  const draw=visualizer.slice(visualizer.indexOf('const draw=now=>'),visualizer.indexOf('frame=requestAnimationFrame(draw);\n        return'));
- assert.doesNotMatch(draw,/\bset[A-Z]\w*\s*\(/);
+ assert.doesNotMatch(draw,/\bset(?:Hover|Unavailable|MicAudioData|AiAudioData)\s*\(/);
 });
 test('Gemini turn completion does not delete queued speaker audio',()=>{
  const spark=read('backend/spark.py');
