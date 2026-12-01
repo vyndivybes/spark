@@ -13,10 +13,16 @@ test('large raw PCM arrays are not serialized to Socket.IO solely for animations
  assert.match(app,/socket\.on\('audio_level'/);
  assert.doesNotMatch(app,/socket\.on\('audio_data'/);
 });
-test('audio meter UI updates are throttled, not main-App renders at every animation frame',()=>{
+test('visualizer consumes existing capture at a throttled canvas cadence without main-App meter state',()=>{
  const app=read('src/App.jsx');
- assert.match(app,/now - lastMeterUpdate >= 100/);
- assert.match(app,/setMicAudioData/);
+ const visualizer=read('src/components/Visualizer.jsx');
+ const bridge=read('src/audio/BrowserEchoAudio.mjs');
+ assert.doesNotMatch(app,/startMicVisualizer|setMicAudioData|TopAudioBar/);
+ assert.match(app,/audioBridgeRef\.current\?\.readSpectrum\(\)/);
+ assert.match(bridge,/readSpectrum\(\)/);
+ assert.match(visualizer,/if\(document\.hidden\|\|now-last<33\)return/);
+ const draw=visualizer.slice(visualizer.indexOf('const draw=now=>'),visualizer.indexOf('frame=requestAnimationFrame(draw);\n        return'));
+ assert.doesNotMatch(draw,/\bset[A-Z]\w*\s*\(/);
 });
 test('Gemini turn completion does not delete queued speaker audio',()=>{
  const spark=read('backend/spark.py');
