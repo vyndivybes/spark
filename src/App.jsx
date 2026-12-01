@@ -4,7 +4,6 @@ import {createPortal} from 'react-dom';
 import socket from './sparkSocket.mjs';
 
 import Visualizer from './components/Visualizer';
-import TopAudioBar from './components/TopAudioBar';
 const CadWindow = deferredPanel(() => import('./components/CadWindow'));
 import BrowserWindow from './components/BrowserWindow';
 import ChatModule from './components/ChatModule';
@@ -74,6 +73,7 @@ function App() {
     const [isConnected, setIsConnected] = useState(true); // Power state DEFAULT ON
     const [isMuted, setIsMuted] = useState(true); // Mic state DEFAULT MUTED
     const [isVideoOn, setIsVideoOn] = useState(false); // Video state
+    const [cameraPending, setCameraPending] = useState(false);
     const [isCameraSharing, setIsCameraSharing] = useState(false); // Session-only camera permission
     const [groqVisionAvailable, setGroqVisionAvailable] = useState(false);
     const [messages, setMessages] = useState([]);
@@ -99,7 +99,6 @@ function App() {
 
     // RESTORED STATE
     const [aiAudioData, setAiAudioData] = useState(new Array(64).fill(0));
-    const [micAudioData, setMicAudioData] = useState(new Array(32).fill(0));
     const [fps, setFps] = useState(0);
 
     // Device states - microphones, speakers, webcams
@@ -187,14 +186,11 @@ function App() {
     const [ripples, setRipples] = useState([]); // Visual ripples on click
 
     // Web Audio Context for Mic Visualization
-    const audioContextRef = useRef(null);
-    const analyserRef = useRef(null);
-    const micVisualizerGenerationRef = useRef(0);
-    const sourceRef = useRef(null);
-    const animationFrameRef = useRef(null);
 
     // Video Refs
     const videoRef = useRef(null);
+    const cameraGenerationRef = useRef(0);
+    const cameraOpeningRef = useRef(false);
     const canvasRef = useRef(null);
     const transmissionCanvasRef = useRef(null); // Dedicated canvas for resizing payload
     const videoIntervalRef = useRef(null);
@@ -871,7 +867,6 @@ function App() {
             windowsSpeechRef.current = null;
             audioBridgeRef.current?.stop();
             audioBridgeRef.current = null;
-            stopMicVisualizer();
             stopVideo();
         };
     }, []);
@@ -951,64 +946,17 @@ function App() {
         }
     }, [selectedWebcamId]);
 
-    // Start/Stop Mic Visualizer
+    // Camera is never retained behind the workspace or authentication screen.
     useEffect(() => {
-        if (audioTransport === 'native' && selectedMicId && !isMuted && isConnected && isAuthenticated) {
-            startMicVisualizer(selectedMicId);
-        } else {
-            stopMicVisualizer();
-        }
-        return () => stopMicVisualizer();
-    }, [selectedMicId, audioTransport, isMuted, isConnected, isAuthenticated]);
-
-    const startMicVisualizer = async (deviceId) => {
-        stopMicVisualizer();
-        const generation=micVisualizerGenerationRef.current;
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-                audio: { deviceId: { exact: deviceId } }
-            });
-            if(generation!==micVisualizerGenerationRef.current){stream.getTracks().forEach(track=>track.stop());return;}
-
-            audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
-            analyserRef.current = audioContextRef.current.createAnalyser();
-            analyserRef.current.fftSize = 512;
-
-            sourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
-            sourceRef.current.connect(analyserRef.current);
-
-            // Keep the animation loop cheap, but limit React App rerenders to 10Hz.
-            let lastMeterUpdate = 0;
-            const updateMicData = () => {
-                if (!analyserRef.current) return;
-                const now = performance.now();
-                if (now - lastMeterUpdate >= 100) {
-                    const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-                    analyserRef.current.getByteFrequencyData(dataArray);
-                    setMicAudioData(Array.from(dataArray));
-                    lastMeterUpdate = now;
-                }
-                animationFrameRef.current = requestAnimationFrame(updateMicData);
-            };
-
-            updateMicData();
-        } catch (err) {
-            console.error("Error accessing microphone:", err);
-        }
-    };
-
-    const stopMicVisualizer = () => {
-        micVisualizerGenerationRef.current++;
-        if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-        if (sourceRef.current) sourceRef.current.disconnect();
-        sourceRef.current?.mediaStream?.getTracks().forEach(track=>track.stop());
-        audioContextRef.current?.close()?.catch?.(()=>{});
-        sourceRef.current=null;
-        analyserRef.current=null;
-        audioContextRef.current=null;
-    };
+        if (showWorkspace || !isAuthenticated || isLockScreenVisible) stopVideo();
+    }, [showWorkspace, isAuthenticated, isLockScreenVisible]);
 
     const startVideo = async () => {
+        if (cameraOpeningRef.current || isVideoOnRef.current || !isAuthenticated || isLockScreenVisible || showWorkspace) return;
+        const generation = ++cameraGenerationRef.current;
+        cameraOpeningRef.current = true;
+        setCameraPending(true);
+        let stream;
         try {
             // Request 1080p resolution with selected webcam
             const constraints = {
@@ -1024,10 +972,16 @@ function App() {
                 constraints.video.deviceId = { exact: selectedWebcamId };
             }
 
-            const stream = await navigator.mediaDevices.getUserMedia(constraints);
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-                videoRef.current.play();
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+            if (cameraGenerationRef.current !== generation || !videoRef.current) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
+            }
+            videoRef.current.srcObject = stream;
+            await videoRef.current.play();
+            if (cameraGenerationRef.current !== generation) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
             }
 
             // Initialize the transmission canvas
@@ -1044,15 +998,25 @@ function App() {
             setIsCameraSharing(false);
 
             console.log("Starting video loop with webcam:", selectedWebcamId || "default");
-            requestAnimationFrame(predictWebcam);
+            requestAnimationFrame(() => predictWebcam(generation));
 
         } catch (err) {
-            console.error("Error accessing camera:", err);
-            addMessage('System', 'Error accessing camera');
+            stream?.getTracks().forEach(track => track.stop());
+            if (cameraGenerationRef.current === generation) {
+                if (videoRef.current?.srcObject === stream) videoRef.current.srcObject = null;
+                console.error("Error accessing camera:", err);
+                addMessage('System', 'Error accessing camera');
+            }
+        } finally {
+            if (cameraGenerationRef.current === generation) {
+                cameraOpeningRef.current = false;
+                setCameraPending(false);
+            }
         }
     };
 
-    const predictWebcam = () => {
+    const predictWebcam = (generation) => {
+        if (cameraGenerationRef.current !== generation) return;
         // Use ref for checking state to avoid closure staleness
         if (!videoRef.current || !canvasRef.current || !isVideoOnRef.current) {
             return;
@@ -1060,7 +1024,7 @@ function App() {
 
         // Check if video has valid dimensions to prevent MediaPipe crash
         if (videoRef.current.readyState < 2 || videoRef.current.videoWidth === 0 || videoRef.current.videoHeight === 0) {
-            requestAnimationFrame(predictWebcam);
+            requestAnimationFrame(() => predictWebcam(generation));
             return;
         }
 
@@ -1095,10 +1059,10 @@ function App() {
 
                     // Convert resized image to blob
                     transCanvas.toBlob(async (blob) => {
-                        if (!blob || !isVideoOnRef.current || !cameraShareRef.current || !socket.connected) return;
+                        if (!blob || cameraGenerationRef.current !== generation || !isVideoOnRef.current || !cameraShareRef.current || !socket.connected) return;
                         try {
                             const image = await blob.arrayBuffer();
-                            if (isVideoOnRef.current && cameraShareRef.current && socket.connected &&
+                            if (cameraGenerationRef.current === generation && isVideoOnRef.current && cameraShareRef.current && socket.connected &&
                                 (aiProviderRef.current === 'gemini' ||
                                     (aiProviderRef.current === 'groq' && groqVisionAvailableRef.current))) {
                                 socket.emit('video_frame', { image });
@@ -1342,7 +1306,7 @@ function App() {
         }
 
         if (isVideoOnRef.current) {
-            requestAnimationFrame(predictWebcam);
+            requestAnimationFrame(() => predictWebcam(generation));
         }
     };
 
@@ -1363,6 +1327,9 @@ function App() {
     };
 
     const stopVideo = () => {
+        cameraGenerationRef.current++;
+        cameraOpeningRef.current = false;
+        setCameraPending(false);
         if (cameraShareRef.current && socket.connected) {
             socket.emit('set_camera_sharing', {enabled: false});
         }
@@ -1388,7 +1355,7 @@ function App() {
     };
 
     const toggleVideo = () => {
-        if (isVideoOn) {
+        if (isVideoOnRef.current || cameraOpeningRef.current) {
             stopVideo();
         } else {
             startVideo();
@@ -1484,7 +1451,8 @@ function App() {
     }, [isConnected, isMuted]);
 
     const handleSend = (e) => {
-        if (e.key === 'Enter' && inputValue.trim()) {
+        e.preventDefault();
+        if (inputValue.trim()) {
             socket.emit('user_input', { text: inputValue });
             addMessage('You', inputValue);
             setInputValue('');
@@ -1775,6 +1743,73 @@ function App() {
         } finally {setExperienceBusy('');}
     };
 
+    const renderCameraPreview = () => (
+        <div id="video" className="inline-camera-preview" hidden={!isVideoOn} aria-hidden={!isVideoOn}>
+
+                    <div className="absolute inset-0 spark-noise opacity-5 pointer-events-none mix-blend-overlay"></div>
+                    {/* Compact Display Container (1080p Source) */}
+                    <div className="relative border border-cyan-500/30 rounded-lg overflow-hidden shadow-[0_0_20px_rgba(6,182,212,0.1)] w-full aspect-video bg-black/80">
+                        {/* Hidden Video Element (Source) */}
+                        <video ref={videoRef} autoPlay muted className="absolute inset-0 w-full h-full object-cover opacity-0" />
+
+                        <div className="absolute top-2 left-2 text-[10px] text-cyan-400 bg-black/60 backdrop-blur px-2 py-0.5 rounded border border-cyan-500/20 z-10 font-bold tracking-wider">{isCameraSharing ? 'AI SHARING ON' : 'LOCAL PREVIEW'}</div>
+                        {(aiProviderRef.current === 'gemini' || groqVisionAvailable) ? (
+                            <button type="button" onClick={toggleCameraSharing}
+                                aria-pressed={isCameraSharing}
+                                disabled={!socketConnected || liveState.state !== 'connected'}
+                                title={aiProviderRef.current === 'groq'
+                                    ? 'Local frame cache only; one fresh JPEG reaches Groq only when you explicitly ask a vision question'
+                                    : 'Explicitly allow camera frames to Gemini Live'}
+                                className={`absolute bottom-2 left-2 z-30 rounded-md border px-3 min-h-[44px] text-xs font-bold shadow-lg disabled:opacity-50 ${isCameraSharing ? 'bg-red-900/90 border-red-400 text-white' : 'bg-black/90 border-cyan-400 text-cyan-200'}`}>
+                                {isCameraSharing ? 'STOP AI VIEW' : aiProviderRef.current === 'groq'
+                                    ? 'SHARE WITH GROQ VISION' : 'SHARE WITH GEMINI'}
+                            </button>
+                        ) : (
+                            <span className="absolute bottom-2 left-2 z-30 rounded-md bg-black/90 border border-cyan-600 px-2 py-1 text-xs font-semibold text-cyan-200">
+                                GROQ VISION DISABLED · CAMERA LOCAL ONLY
+                            </span>
+                        )}
+                        {isCameraSharing && aiProviderRef.current === 'groq' && (
+                            <span className="absolute top-8 left-2 right-2 z-30 rounded bg-black/85 text-[10px] text-cyan-100 p-1">
+                                Frame stays on this PC until you ask “What do you see?”; each request uses Groq quota
+                            </span>
+                        )}
+
+                        {/* Canvas for Displaying Video + Skeleton (Ensures overlap) */}
+                        <canvas
+                            ref={canvasRef}
+                            className="absolute inset-0 w-full h-full opacity-80"
+                            style={{ transform: isCameraFlipped ? 'scaleX(-1)' : 'none' }}
+                        />
+                    </div>
+                </div>
+    );
+
+    const renderDeviceTools = (embedded = false) => (
+        <ToolsModule embedded={embedded}
+                        isConnected={isConnected}
+                        isHandTrackingEnabled={isHandTrackingEnabled}
+                        showSettings={showSettings}
+                        onTogglePower={togglePower}
+                        onToggleSettings={() => setShowSettings(!showSettings)}
+                        onToggleHand={() => setIsHandTrackingEnabled(!isHandTrackingEnabled)}
+                        onToggleKasa={toggleKasaWindow}
+                        showKasaWindow={showKasaWindow}
+                        onTogglePrinter={togglePrinterWindow}
+                        showPrinterWindow={showPrinterWindow}
+                        onToggleCad={() => setShowCadWindow(!showCadWindow)}
+                        showCadWindow={showCadWindow}
+                        onToggleBrowser={() => {
+                            if (!showBrowserWindow) setBrowserData({ image: null, logs: [] });
+                            setShowBrowserWindow(!showBrowserWindow);
+                        }}
+                        showBrowserWindow={showBrowserWindow}
+                        activeDragElement={activeDragElement}
+                        position={elementPositions.tools}
+                        onMouseDown={(e) => handleMouseDown(e, 'tools')}
+                    />
+    );
+
     return (
         <div className={`spark-cockpit ${showWorkspace ? 'command-mode' : 'voice-mode'} ${isModularMode ? 'modular-mode' : ''} h-screen w-screen text-cyan-100 overflow-hidden flex flex-col relative selection:bg-amber-700 selection:text-white`}>
 
@@ -1844,11 +1879,6 @@ function App() {
                             <span>{kasaDevices.length} Device{kasaDevices.length !== 1 ? 's' : ''}</span>
                         </div>
                     )}
-                </div>
-
-                {/* Top Visualizer (User Mic) */}
-                <div className="spark-mic-strip flex-1 flex justify-center mx-4">
-                    <TopAudioBar audioData={micAudioData} />
                 </div>
 
                 <div className="cockpit-navigation" style={{WebkitAppRegion:'no-drag'}}>
@@ -2053,15 +2083,11 @@ function App() {
                             graphError={brainError}
                             getSpectrum={() => {
                                 if(isMuted || !isConnected || !isAuthenticated)return null;
-                                if(audioTransport==='browser_aec')return audioBridgeRef.current?.readSpectrum();
-                                const analyser=analyserRef.current;
-                                if(!analyser || !audioContextRef.current)return null;
-                                const bins=new Uint8Array(analyser.frequencyBinCount);
-                                analyser.getByteFrequencyData(bins);
-                                return {bins,sampleRate:audioContextRef.current.sampleRate,fftSize:analyser.fftSize};
+                                return audioTransport==='browser_aec' ? audioBridgeRef.current?.readSpectrum() : null;
                             }}
                             audioData={aiAudioData}
                             isListening={isConnected && !isMuted}
+                            spectrumAvailable={audioTransport==='browser_aec'}
                             intensity={audioAmp}
                             width={elementSizes.visualizer.w}
                             height={elementSizes.visualizer.h}
@@ -2076,51 +2102,6 @@ function App() {
                     {currentProject}
                 </div>
 
-                <div
-                    id="video"
-                    className={`fixed bottom-4 right-4 transition-all duration-200 
-                        ${isVideoOn ? 'opacity-100' : 'opacity-0 pointer-events-none'} 
-                        backdrop-blur-md bg-black/40 border border-white/10 shadow-xl rounded-xl
-                    `}
-                    style={{ zIndex: 20 }}
-                >
-                    <div className="absolute inset-0 spark-noise opacity-5 pointer-events-none mix-blend-overlay"></div>
-                    {/* Compact Display Container (1080p Source) */}
-                    <div className="relative border border-cyan-500/30 rounded-lg overflow-hidden shadow-[0_0_20px_rgba(6,182,212,0.1)] w-80 aspect-video bg-black/80">
-                        {/* Hidden Video Element (Source) */}
-                        <video ref={videoRef} autoPlay muted className="absolute inset-0 w-full h-full object-cover opacity-0" />
-
-                        <div className="absolute top-2 left-2 text-[10px] text-cyan-400 bg-black/60 backdrop-blur px-2 py-0.5 rounded border border-cyan-500/20 z-10 font-bold tracking-wider">CAM_01 · {isCameraSharing ? 'AI SHARING ON' : 'LOCAL PREVIEW'}</div>
-                        {(aiProviderRef.current === 'gemini' || groqVisionAvailable) ? (
-                            <button type="button" onClick={toggleCameraSharing}
-                                aria-pressed={isCameraSharing}
-                                disabled={!socketConnected || liveState.state !== 'connected'}
-                                title={aiProviderRef.current === 'groq'
-                                    ? 'Local frame cache only; one fresh JPEG reaches Groq only when you explicitly ask a vision question'
-                                    : 'Explicitly allow camera frames to Gemini Live'}
-                                className={`absolute bottom-2 left-2 z-30 rounded-md border px-3 py-1.5 text-xs font-bold shadow-lg disabled:opacity-50 ${isCameraSharing ? 'bg-red-900/90 border-red-400 text-white' : 'bg-black/90 border-cyan-400 text-cyan-200'}`}>
-                                {isCameraSharing ? 'STOP AI VIEW' : aiProviderRef.current === 'groq'
-                                    ? 'SHARE WITH GROQ VISION' : 'SHARE WITH GEMINI'}
-                            </button>
-                        ) : (
-                            <span className="absolute bottom-2 left-2 z-30 rounded-md bg-black/90 border border-cyan-600 px-2 py-1 text-xs font-semibold text-cyan-200">
-                                GROQ VISION DISABLED · CAMERA LOCAL ONLY
-                            </span>
-                        )}
-                        {isCameraSharing && aiProviderRef.current === 'groq' && (
-                            <span className="absolute top-8 left-2 right-2 z-30 rounded bg-black/85 text-[10px] text-cyan-100 p-1">
-                                Frame stays on this PC until you ask “What do you see?”; each request uses Groq quota
-                            </span>
-                        )}
-
-                        {/* Canvas for Displaying Video + Skeleton (Ensures overlap) */}
-                        <canvas
-                            ref={canvasRef}
-                            className="absolute inset-0 w-full h-full opacity-80"
-                            style={{ transform: isCameraFlipped ? 'scaleX(-1)' : 'none' }}
-                        />
-                    </div>
-                </div>
 
                 {/* Settings Modal - Moved outside Video so it shows independently */}
                 {showSettings && (
@@ -2230,6 +2211,14 @@ function App() {
                     inputValue={inputValue}
                     setInputValue={setInputValue}
                     handleSend={handleSend}
+                    isConnected={isConnected}
+                    isMuted={isMuted}
+                    isVideoOn={isVideoOn}
+                    cameraPending={cameraPending}
+                    cameraPreview={renderCameraPreview()}
+                    onToggleMicrophone={isConnected ? toggleMute : togglePower}
+                    onToggleVideo={toggleVideo}
+                    deviceTools={!isModularMode ? renderDeviceTools(true) : null}
                     isModularMode={isModularMode}
                     activeDragElement={activeDragElement}
                     position={elementPositions.chat}
@@ -2238,35 +2227,7 @@ function App() {
                     onMouseDown={(e) => handleMouseDown(e, 'chat')}
                 />
 
-                {/* Footer Controls / Tools Module */}
-                <div className="z-20 flex justify-center pb-10 pointer-events-none">
-                    <ToolsModule
-                        isConnected={isConnected}
-                        isMuted={isMuted}
-                        isVideoOn={isVideoOn}
-                        isHandTrackingEnabled={isHandTrackingEnabled}
-                        showSettings={showSettings}
-                        onTogglePower={togglePower}
-                        onToggleMute={toggleMute}
-                        onToggleVideo={toggleVideo}
-                        onToggleSettings={() => setShowSettings(!showSettings)}
-                        onToggleHand={() => setIsHandTrackingEnabled(!isHandTrackingEnabled)}
-                        onToggleKasa={toggleKasaWindow}
-                        showKasaWindow={showKasaWindow}
-                        onTogglePrinter={togglePrinterWindow}
-                        showPrinterWindow={showPrinterWindow}
-                        onToggleCad={() => setShowCadWindow(!showCadWindow)}
-                        showCadWindow={showCadWindow}
-                        onToggleBrowser={() => {
-                            if (!showBrowserWindow) setBrowserData({ image: null, logs: [] });
-                            setShowBrowserWindow(!showBrowserWindow);
-                        }}
-                        showBrowserWindow={showBrowserWindow}
-                        activeDragElement={activeDragElement}
-                        position={elementPositions.tools}
-                        onMouseDown={(e) => handleMouseDown(e, 'tools')}
-                    />
-                </div>
+                {isModularMode && <div className="z-20 flex justify-center pb-10 pointer-events-none">{renderDeviceTools()}</div>}
 
                 {/* Kasa Window */}
                 {showKasaWindow && (
