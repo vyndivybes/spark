@@ -1,13 +1,13 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {layoutBrain, voiceBands, NODE_COLORS, SPECTRUM_COLORS} from '../utils/brainGalaxy.mjs';
 
-export default function Visualizer({graph, graphError='', getSpectrum, isListening=false, width=600, height=400, active=true}) {
+export default function Visualizer({graph, graphError='', getSpectrum, isListening=false, spectrumAvailable=true, width=600, height=400, active=true}) {
     const mount=useRef(null), host=useRef(null), caption=useRef(null);
-    const signal=useRef({getSpectrum,isListening});
+    const signal=useRef({getSpectrum,isListening,spectrumAvailable});
     const [unavailable,setUnavailable]=useState(false);
     const [hover,setHover]=useState(null);
     const model=useMemo(()=>layoutBrain(graph),[graph]);
-    useEffect(()=>{signal.current={getSpectrum,isListening};},[getSpectrum,isListening]);
+    useEffect(()=>{signal.current={getSpectrum,isListening,spectrumAvailable};},[getSpectrum,isListening,spectrumAvailable]);
     useEffect(()=>{
         if(!active)return undefined;
         const canvas=mount.current, element=host.current;
@@ -139,7 +139,7 @@ export default function Visualizer({graph, graphError='', getSpectrum, isListeni
                 }
             }
             ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
-            if(caption.current)caption.current.textContent=unavailable?'Visualization unavailable':signal.current.isListening?(energy>.025?'VOICE FREQUENCIES · LIVE':'MIC ENABLED · AWAITING VOICE'):'MIC MUTED · GALAXY DRIFT';
+            if(caption.current)caption.current.textContent=unavailable?'Visualization unavailable':signal.current.isListening?(!signal.current.spectrumAvailable?'MIC ENABLED · SPECTRUM UNAVAILABLE':energy>.025?'VOICE FREQUENCIES · LIVE':'MIC ENABLED · AWAITING VOICE'):'MIC MUTED · GALAXY DRIFT';
         };
         frame=requestAnimationFrame(draw);
         return ()=>{cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerleave',leave);};
