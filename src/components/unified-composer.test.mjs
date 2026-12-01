@@ -23,3 +23,17 @@ test('camera sharing is still a separate explicit action', () => {
   assert.match(app, /onClick=\{toggleCameraSharing\}/);
   assert.match(app, /isCameraSharing \? 'STOP AI VIEW'/);
 });
+
+test('camera is mounted once inside the conversation and shares only with explicit approval', () => {
+  assert.match(chat, /\{cameraPreview\}/);
+  assert.match(app, /cameraPreview=\{renderCameraPreview\(\)\}/);
+  assert.equal((app.match(/ref=\{videoRef\}/g)||[]).length, 1);
+  assert.match(app, /hidden=\{!isVideoOn\}/);
+  assert.match(app, /cameraGenerationRef\.current !== generation/);
+  assert.match(app, /cameraGenerationRef\.current\+\+/);
+});
+test('visualizer consumes existing browser capture without opening a native duplicate stream', () => {
+  assert.doesNotMatch(app, /startMicVisualizer|TopAudioBar/);
+  assert.match(app, /audioBridgeRef\.current\?\.readSpectrum\(\)/);
+  assert.match(app, /spectrumAvailable=\{audioTransport==='browser_aec'\}/);
+});
