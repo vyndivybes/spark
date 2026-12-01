@@ -1484,7 +1484,8 @@ function App() {
     }, [isConnected, isMuted]);
 
     const handleSend = (e) => {
-        if (e.key === 'Enter' && inputValue.trim()) {
+        e.preventDefault();
+        if (inputValue.trim()) {
             socket.emit('user_input', { text: inputValue });
             addMessage('You', inputValue);
             setInputValue('');
@@ -1774,6 +1775,31 @@ function App() {
             setExperienceMessage(String(error?.message||'Experience launch failed. Run npm run setup:experiences and check Python installation.'));
         } finally {setExperienceBusy('');}
     };
+
+    const renderDeviceTools = (embedded = false) => (
+        <ToolsModule embedded={embedded}
+                        isConnected={isConnected}
+                        isHandTrackingEnabled={isHandTrackingEnabled}
+                        showSettings={showSettings}
+                        onTogglePower={togglePower}
+                        onToggleSettings={() => setShowSettings(!showSettings)}
+                        onToggleHand={() => setIsHandTrackingEnabled(!isHandTrackingEnabled)}
+                        onToggleKasa={toggleKasaWindow}
+                        showKasaWindow={showKasaWindow}
+                        onTogglePrinter={togglePrinterWindow}
+                        showPrinterWindow={showPrinterWindow}
+                        onToggleCad={() => setShowCadWindow(!showCadWindow)}
+                        showCadWindow={showCadWindow}
+                        onToggleBrowser={() => {
+                            if (!showBrowserWindow) setBrowserData({ image: null, logs: [] });
+                            setShowBrowserWindow(!showBrowserWindow);
+                        }}
+                        showBrowserWindow={showBrowserWindow}
+                        activeDragElement={activeDragElement}
+                        position={elementPositions.tools}
+                        onMouseDown={(e) => handleMouseDown(e, 'tools')}
+                    />
+    );
 
     return (
         <div className={`spark-cockpit ${showWorkspace ? 'command-mode' : 'voice-mode'} ${isModularMode ? 'modular-mode' : ''} h-screen w-screen text-cyan-100 overflow-hidden flex flex-col relative selection:bg-amber-700 selection:text-white`}>
@@ -2230,6 +2256,12 @@ function App() {
                     inputValue={inputValue}
                     setInputValue={setInputValue}
                     handleSend={handleSend}
+                    isConnected={isConnected}
+                    isMuted={isMuted}
+                    isVideoOn={isVideoOn}
+                    onToggleMicrophone={isConnected ? toggleMute : togglePower}
+                    onToggleVideo={toggleVideo}
+                    deviceTools={!isModularMode ? renderDeviceTools(true) : null}
                     isModularMode={isModularMode}
                     activeDragElement={activeDragElement}
                     position={elementPositions.chat}
@@ -2238,35 +2270,7 @@ function App() {
                     onMouseDown={(e) => handleMouseDown(e, 'chat')}
                 />
 
-                {/* Footer Controls / Tools Module */}
-                <div className="z-20 flex justify-center pb-10 pointer-events-none">
-                    <ToolsModule
-                        isConnected={isConnected}
-                        isMuted={isMuted}
-                        isVideoOn={isVideoOn}
-                        isHandTrackingEnabled={isHandTrackingEnabled}
-                        showSettings={showSettings}
-                        onTogglePower={togglePower}
-                        onToggleMute={toggleMute}
-                        onToggleVideo={toggleVideo}
-                        onToggleSettings={() => setShowSettings(!showSettings)}
-                        onToggleHand={() => setIsHandTrackingEnabled(!isHandTrackingEnabled)}
-                        onToggleKasa={toggleKasaWindow}
-                        showKasaWindow={showKasaWindow}
-                        onTogglePrinter={togglePrinterWindow}
-                        showPrinterWindow={showPrinterWindow}
-                        onToggleCad={() => setShowCadWindow(!showCadWindow)}
-                        showCadWindow={showCadWindow}
-                        onToggleBrowser={() => {
-                            if (!showBrowserWindow) setBrowserData({ image: null, logs: [] });
-                            setShowBrowserWindow(!showBrowserWindow);
-                        }}
-                        showBrowserWindow={showBrowserWindow}
-                        activeDragElement={activeDragElement}
-                        position={elementPositions.tools}
-                        onMouseDown={(e) => handleMouseDown(e, 'tools')}
-                    />
-                </div>
+                {isModularMode && <div className="z-20 flex justify-center pb-10 pointer-events-none">{renderDeviceTools()}</div>}
 
                 {/* Kasa Window */}
                 {showKasaWindow && (
