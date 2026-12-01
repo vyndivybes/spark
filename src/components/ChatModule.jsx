@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
+import {Mic, MicOff, Video, VideoOff, ArrowUp} from 'lucide-react';
 
 const ChatModule = ({
     messages,
     inputValue,
     setInputValue,
     handleSend,
+    isConnected, isMuted, isVideoOn, onToggleMicrophone, onToggleVideo, deviceTools,
     onOpenSource,
     isModularMode,
     activeDragElement,
@@ -69,17 +71,22 @@ const ChatModule = ({
                 <div ref={messagesEndRef} />
             </div>
 
-            <div className="spark-conversation-composer flex gap-2 relative z-10 absolute bottom-4 left-6 right-6">
+            <form onSubmit={handleSend} className="spark-conversation-composer unified-composer">
                 <input
                     type="text"
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={handleSend}
                     placeholder="Ask Spark or describe a task…"
                     aria-label="Message Spark"
                     className="flex-1 bg-black/40 border border-cyan-700/30 rounded-lg p-3 text-cyan-50 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/50 transition-all placeholder-cyan-800/50 backdrop-blur-sm"
                 />
-            </div>
+                <div className="unified-composer-actions">
+                    {deviceTools}
+                    <button type="button" className="unified-input-action" onClick={onToggleVideo} aria-label={isVideoOn?'Turn camera off':'Open local camera'} title={isVideoOn?'Turn camera off':'Open local camera'} aria-pressed={isVideoOn}>{isVideoOn?<Video size={19}/>:<VideoOff size={19}/>}</button>
+                    <button type="button" className="unified-input-action" onClick={onToggleMicrophone} aria-label={!isConnected?'Start voice session':isMuted?'Unmute microphone':'Mute microphone'} title={!isConnected?'Start voice session':isMuted?'Unmute microphone':'Mute microphone'} aria-pressed={isConnected&&!isMuted}>{isConnected&&!isMuted?<Mic size={19}/>:<MicOff size={19}/>}</button>
+                    <button type="submit" className="unified-input-action unified-send" aria-label="Send message" disabled={!inputValue.trim()}><ArrowUp size={19}/></button>
+                </div>
+            </form>
             {isModularMode && <div className={`absolute -top-6 left-0 text-xs font-bold tracking-widest ${activeDragElement === 'chat' ? 'text-green-500' : 'text-yellow-500/50'}`}>CHAT MODULE</div>}
         </div>
     );
