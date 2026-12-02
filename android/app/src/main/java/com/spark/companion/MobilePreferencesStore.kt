@@ -15,6 +15,14 @@ class MobilePreferencesStore(context: Context) : MobileMemoryStore {
         context.getSharedPreferences("spark_mobile_local_v1", Context.MODE_PRIVATE)
     private val limit = 100
 
+    fun lastPcHost(): String = prefs.getString("last_pc_host", "")?.trim().orEmpty()
+
+    fun saveLastPcHost(host: String): Boolean {
+        val cleaned = host.trim()
+        UsbPairingProtocol.resolveBaseUrl(cleaned)
+        return prefs.edit().putString("last_pc_host", cleaned).commit()
+    }
+
     private fun storedNotes(): MutableList<String>? = try {
         val source = JSONArray(prefs.getString("notes", "[]") ?: "[]")
         if (source.length() > limit) null else {

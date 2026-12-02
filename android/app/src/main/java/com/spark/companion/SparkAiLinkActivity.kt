@@ -87,33 +87,51 @@ class SparkAiLinkActivity : ComponentActivity() {
             setPadding(24, 18, 24, 24)
             setBackgroundColor(Color.rgb(9, 16, 32))
         }
-        root.addView(label("SPARK  /  PC LINK", 24f))
+        root.addView(label("SPARK  /  SIMPLE CONNECT", 24f))
         root.addView(label(
-            "Read-only AI replies using your SPARK PC's configured provider. " +
-            "Open PC PHONE / WATCH, Start USB pairing, run adb reverse " +
-            "tcp:38177 tcp:38177. Enable AI replies and/or personal notes/tasks sync separately on the PC. " +
-            "AI questions go to your selected provider via the PC. Personal sync never goes to the cloud. " +
-            "No API keys are stored on Android."
+            "Connect via USB, same Wi-Fi/Hotspot, or Bluetooth Tethering using your PC passcode.\n" +
+            "• USB: leave PC IP blank\n" +
+            "• Wi-Fi / Hotspot / Bluetooth Tether: enter your PC's local IP (e.g. 192.168.1.5)"
         ))
+        val hostInput = EditText(this).apply {
+            hint = "PC IP for Wi-Fi / Hotspot / BT (blank = USB)"
+            setText(mobileStore.lastPcHost())
+            inputType = InputType.TYPE_CLASS_TEXT
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+        }
+        root.addView(hostInput)
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        presets.addView(button("USB") { hostInput.setText("") })
+        presets.addView(button("Wi-Fi") {
+            if (hostInput.text.isNullOrBlank()) hostInput.setText("192.168.1.")
+        })
+        presets.addView(button("Hotspot/BT") {
+            if (hostInput.text.isNullOrBlank()) hostInput.setText("192.168.43.")
+        })
+        root.addView(presets)
         val code = EditText(this).apply {
-            hint = "Eight-digit PC pairing code"
+            hint = "8-digit PC passcode"
             inputType = InputType.TYPE_CLASS_NUMBER
             filters = arrayOf(InputFilter.LengthFilter(8))
             setTextColor(Color.WHITE)
             setHintTextColor(Color.LTGRAY)
         }
         root.addView(code)
-        status = label("Not paired. Offline SPARK Mobile remains usable.")
-        root.addView(button("PAIR WITH SPARK PC") {
+        status = label("Not connected. Offline SPARK Mobile remains usable.")
+        root.addView(button("CONNECT WITH PASSCODE") {
             val clean = code.text.toString()
             if (clean.length != 8 || !clean.all { it in '0'..'9' }) {
-                status.text = "Enter the eight-digit code from SPARK on your PC."
+                status.text = "Enter the 8-digit passcode from SPARK on your PC."
                 return@button
             }
-            status.text = "Pairing over trusted USB…"
+            val rawHost = hostInput.text.toString().trim()
+            val modeLabel = if (rawHost.isEmpty()) "USB" else rawHost
+            status.text = "Connecting to SPARK PC ($modeLabel)…"
             lifecycleScope.launch {
                 try {
-                    token = UsbBridgeClient.pair(clean)
+                    token = UsbBridgeClient.pair(clean, rawHost)
+                    mobileStore.saveLastPcHost(rawHost)
                     code.text.clear()
                     sequence = 0
                     send.isEnabled = true

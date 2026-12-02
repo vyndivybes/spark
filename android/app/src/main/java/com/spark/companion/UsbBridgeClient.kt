@@ -15,15 +15,18 @@ import java.nio.charset.StandardCharsets
  */
 object UsbBridgeClient {
     private data class Reply(val status: Int, val body: String)
+    @Volatile
+    var activeBaseUrl: String = UsbPairingProtocol.BASE_URL
 
-    suspend fun pair(rawCode: String): String = withContext(Dispatchers.IO) {
+    suspend fun pair(rawCode: String, rawHost: String? = null): String = withContext(Dispatchers.IO) {
+        activeBaseUrl = UsbPairingProtocol.resolveBaseUrl(rawHost)
         val code = UsbPairingProtocol.cleanCode(rawCode)
         val reply = post("/pair", JSONObject().put("code", code), null)
-        if (reply.status != 200) throw IllegalStateException("USB pairing was refused")
+        if (reply.status != 200) throw IllegalStateException("Pairing was refused. Check passcode and PC link.")
         val parsed = JSONObject(reply.body)
-        if (!parsed.optBoolean("ok")) throw IllegalStateException("USB pairing failed")
+        if (!parsed.optBoolean("ok")) throw IllegalStateException("Pairing failed")
         val token = parsed.optString("sessionToken")
-        if (!UsbPairingProtocol.validToken(token)) throw IllegalStateException("Invalid USB session")
+        if (!UsbPairingProtocol.validToken(token)) throw IllegalStateException("Invalid session")
         token
     }
 
@@ -118,11 +121,53 @@ object UsbBridgeClient {
         MobileRecordMerge.validate(MobilePersonalSnapshot(cleanNotes, cleanTasks))
     }
 
+    data class PhoneCommand(val action: String, val payload: String)
+
+    /** Phone -> PC bounded control command (presenter, digest, Ollama/Hermes status). */
+    suspend fun sendPcCommand(token: String, sequence: Int, command: String): String =
+        withContext(Dispatchers.IO) {
+            require(UsbPairingProtocol.validToken(token))
+            require(sequence in 1..1_000_000)
+            require(UsbPairingProtocol.validPcCommand(command))
+            val body = JSONObject().put("sequence", sequence).put("command", command)
+            val reply = post("/mobile-command", body, token)
+            if (reply.status != 200)
+                throw IllegalStateException(
+                    if (reply.status == 403) "PC remote control requires approval on SPARK PC."
+                    else "PC command failed (${reply.status}).")
+            val parsed = JSONObject(reply.body)
+            if (!parsed.optBoolean("ok")) throw IllegalStateException("PC rejected command")
+            parsed.optString("text", "Done")
+        }
+
+    /** PC -> Phone bounded command poll (speak, notify, add_note, add_task, sync_now). */
+    suspend fun pollPhoneCommands(token: String, sequence: Int): List<PhoneCommand> =
+        withContext(Dispatchers.IO) {
+            require(UsbPairingProtocol.validToken(token))
+            require(sequence in 1..1_000_000)
+            val body = JSONObject().put("sequence", sequence)
+            val reply = post("/phone-commands", body, token)
+            if (reply.status != 200) return@withContext emptyList()
+            val parsed = JSONObject(reply.body)
+            if (!parsed.optBoolean("ok")) return@withContext emptyList()
+            val items = parsed.optJSONArray("commands") ?: return@withContext emptyList()
+            val out = mutableListOf<PhoneCommand>()
+            for (i in 0 until minOf(items.length(), 10)) {
+                val obj = items.optJSONObject(i) ?: continue
+                val action = obj.optString("action")
+                val payload = obj.optString("payload")
+                if (UsbPairingProtocol.validPhoneAction(action, payload)) {
+                    out.add(PhoneCommand(action, payload))
+                }
+            }
+            out
+        }
+
     private fun post(path: String, payload: JSONObject, token: String?): Reply {
-        require(path in setOf("/pair", "/summary", "/mobile-chat", "/mobile-sync"))
+        require(path in setOf("/pair", "/summary", "/mobile-chat", "/mobile-sync", "/mobile-command", "/phone-commands"))
         val body = payload.toString().toByteArray(StandardCharsets.UTF_8)
         require(body.size <= 6000)
-        val conn = URL(UsbPairingProtocol.BASE_URL + path)
+        val conn = URL(activeBaseUrl + path)
             .openConnection(Proxy.NO_PROXY) as HttpURLConnection
         conn.connectTimeout = 4000
         conn.readTimeout = if (path == "/mobile-chat") 45000 else 7000
