@@ -1,46 +1,294 @@
-import React, {useEffect, useRef} from 'react';
-import {motion, useReducedMotion} from 'framer-motion';
-import {Activity, ArrowDown, ArrowUpRight, AudioLines, BookOpen, ChevronRight, Cpu, Database, MicOff, Network, ShieldCheck, Workflow} from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+    Activity,
+    ArrowUpRight,
+    AudioLines,
+    BookOpen,
+    Cpu,
+    Database,
+    Mic,
+    MicOff,
+    Network,
+    ShieldCheck,
+    Sparkles,
+    Workflow,
+} from 'lucide-react';
 import HolographicCore from './HolographicCore';
-import {mountScrollCraft} from '../motion/scrollCraft.mjs';
+import { mountScrollCraft } from '../motion/scrollCraft.mjs';
 
-const percentage = value => typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(0)}%` : '—';
-const senderName = sender => ['user','User','You'].includes(sender) ? 'You' : ['SPARK','Spark','assistant'].includes(sender) ? 'Spark' : sender || 'Spark';
+const percentage = (value) =>
+    typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(0)}%` : '—';
 
-export default function DashboardHome({brainGraph, brainError, connected, ready, diagnostics, messages, muted, scrollRef, navigate, onCockpit, onTools}) {
+const senderName = (sender) =>
+    ['user', 'User', 'You'].includes(sender)
+        ? 'You'
+        : ['SPARK', 'Spark', 'assistant'].includes(sender)
+            ? 'Spark'
+            : sender || 'Spark';
+
+export default function DashboardHome({
+    brainGraph,
+    brainError,
+    connected,
+    ready,
+    diagnostics,
+    messages,
+    muted,
+    scrollRef,
+    navigate,
+    onCockpit,
+    onTools,
+}) {
     const reduced = useReducedMotion();
     const motionRoot = useRef(null);
+
     useEffect(() => {
-        if (!motionRoot.current || !scrollRef.current) return undefined;
+        if (!motionRoot.current || !scrollRef?.current) return undefined;
         const craft = mountScrollCraft(motionRoot.current, scrollRef.current);
         return () => craft.destroy();
     }, [scrollRef]);
-    const launchRef = useRef(null);
+
     const host = diagnostics?.host || {};
     const graphCount = brainGraph?.totalNodes ?? brainGraph?.nodes?.length;
-    const graphCountLabel = brainGraph?.kind === 'graphify' ? ' code graph nodes' : ' records in view';
-    const metrics = [
-        ['Core status', Activity, connected ? 'Online' : 'Offline', connected ? 'Local backend connected' : 'No backend connection'],
-        ['CPU usage', Cpu, connected ? percentage(host.cpu_percent) : '—', connected ? 'Latest diagnostic reading' : 'Connect core for readings'],
-        ['Memory usage', Database, connected ? percentage(host.ram_percent) : '—', connected ? 'Latest diagnostic reading' : 'Connect core for readings'],
-        ['AI session', AudioLines, ready ? 'Connected' : 'Standby', connected ? diagnostics?.ai_provider || 'Provider not reported' : 'Waiting for local core'],
+    const provider = diagnostics?.ai_provider || (ready ? 'Ready' : 'Standby');
+
+    const tiles = [
+        ['Knowledge', BookOpen, 'Notes, memory & graph', '01'],
+        ['Missions', Workflow, 'Goals & active agents', '02'],
+        ['Connections', Network, 'Devices, phone & tools', '03'],
     ];
-    return <div ref={motionRoot} className="sd-home">
-        <section className="sd-hero" data-sc-act="flow" aria-labelledby="sd-hero-title">
-            <div className="sd-hero-atmosphere" data-sc-parallax="-.5" aria-hidden="true"/>
-            <div className="sd-hero-copy"><span className="sd-eyebrow"><span className="sd-mini-cross">✳</span>PERSONAL INTELLIGENCE / COMMAND DECK</span><h1 id="sd-hero-title">Intelligence.<br/><span>At your command.</span></h1><p>Your knowledge, missions, and connected systems.<br className="sd-desktop-break"/> One interface. Ready for your next move.</p><div className="sd-hero-actions"><button className="sd-primary" onClick={onCockpit}><AudioLines size={18}/>Open voice cockpit<ArrowUpRight size={18}/></button><button className="sd-text-button" onClick={onTools}>Explore tools<ChevronRight size={16}/></button></div><span className="sd-privacy"><MicOff size={12}/>{muted ? 'Microphone muted' : 'Microphone enabled'}<span/>Camera requires consent</span><div className="holo-knowledge-count"><Database size={13}/><strong>{typeof graphCount === 'number' ? graphCount.toLocaleString() : '—'}<small>{graphCountLabel}</small></strong><span>{brainGraph ? 'LOCAL KNOWLEDGE' : brainError || 'Waiting for local records.'}</span></div></div>
-            <div className="sd-orbit-stage" data-sc-parallax=".35"><HolographicCore connected={connected} ready={ready} graphCount={graphCount} cpu={percentage(host.cpu_percent)} memory={percentage(host.ram_percent)} provider={diagnostics?.ai_provider}/></div>
-            <button className="sd-scroll-cue" onClick={() => launchRef.current?.scrollIntoView({behavior:reduced ? 'instant' : 'smooth',block:'start'})}><ArrowDown size={14}/><span>Access your workspace</span></button><span className="sd-hero-index" aria-hidden="true">01 / NEURAL INTERFACE</span>
-        </section>
-        <section className="sd-metrics" aria-label="Runtime readings">{metrics.map(([label,Icon,value,note]) => <article key={label}><span><Icon size={14}/>{label}</span><div><strong>{value}</strong>{label === 'Core status' && <i className={connected ? 'is-online' : ''}/>}</div><small>{note}</small></article>)}</section>
-        <section className="sd-launch-section" ref={launchRef} aria-labelledby="sd-launch-title"><div className="sd-section-heading" data-sc-in=""><div><span className="sd-eyebrow">CONNECTED WORKSPACE</span><h2 id="sd-launch-title">Choose your<br/><span>next operation.</span></h2></div><p>From a thought to a mission.<br/>Your tools are one step away.</p><button className="sd-text-button" onClick={onTools}>All workspace tools<ArrowUpRight size={15}/></button></div>
-            <div className="sd-lower-grid"><div className="sd-launch-stack">{[
-                ['Knowledge',BookOpen,'Connect the dots.','Your notes, documents, and discoveries. One place to find the thread.','01'],
-                ['Missions',Workflow,'Give an idea momentum.','Bring a goal into focus and work through it with your agents.','02'],
-                ['Connections',Network,'Keep your world connected.','Check your services and see what needs your attention.','03'],
-            ].map(([name,Icon,title,copy,index]) => <motion.button key={name} className="sd-launch-card" data-sc-in="" style={{'--sc-delay':`${Number(index) * 50}ms`}} onClick={() => navigate(name)} whileHover={reduced ? {} : {y:-4}}><span className="sd-card-top"><span><Icon size={17}/>{name}</span><span>{index}</span></span><strong>{title}</strong><span className="sd-card-copy">{copy}</span><span className="sd-card-link">Open {name.toLowerCase()}<ArrowUpRight size={18}/></span></motion.button>)}</div>
-                <aside className="sd-activity" aria-label="Session activity"><div className="sd-activity-heading"><span className="sd-eyebrow">THE HERE & NOW</span><span className="sd-activity-count">{messages.length.toString().padStart(2,'0')}</span></div><h3>In the loop.</h3>{messages.length ? <ol className="sd-activity-list">{messages.slice(-4).map((message,index) => <li key={index}><span className="sd-activity-role">{senderName(message.sender || message.role)}<time>{message.time || 'This session'}</time></span><p>{String(message.text || message.content || 'Session message')}</p></li>)}</ol> : <div className="sd-empty"><div className="sd-empty-orbits" aria-hidden="true"><i/><i/><i/><span>✳</span></div><strong>A fresh starting point</strong><p>Your conversation activity appears here once you begin a session.</p><button className="sd-text-button" onClick={onCockpit}>Start a conversation<ArrowUpRight size={15}/></button></div>}<div className="sd-local-note"><ShieldCheck size={16}/><span>Your space, your control.<small>Tools keep their existing approval steps.</small></span></div></aside>
-            </div>
-        </section>
-    </div>;
+
+    return (
+        <div
+            ref={motionRoot}
+            className="sd-home"
+            style={{
+                maxWidth: 1120,
+                margin: '0 auto',
+                padding: '20px 24px 40px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 24,
+            }}
+        >
+            {/* Futuristic Glanceable Status Strip */}
+            <header
+                aria-label="System status"
+                style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '10px 16px',
+                    borderRadius: 999,
+                    background: 'rgba(10, 18, 36, 0.72)',
+                    border: '1px solid rgba(56, 189, 248, 0.22)',
+                    backdropFilter: 'blur(14px)',
+                }}
+            >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', fontSize: 13 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: connected ? '#38bdf8' : '#94a3b8' }}>
+                        <Activity size={14} />
+                        <strong>{connected ? 'CORE ONLINE' : 'CORE OFFLINE'}</strong>
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#cbd5e1' }}>
+                        <Sparkles size={14} />
+                        {provider}
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94a3b8' }}>
+                        <Cpu size={14} />
+                        CPU {connected ? percentage(host.cpu_percent) : '—'}
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94a3b8' }}>
+                        <Database size={14} />
+                        RAM {connected ? percentage(host.ram_percent) : '—'}
+                    </span>
+                </div>
+                <span
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontSize: 12,
+                        color: muted ? '#94a3b8' : '#34d399',
+                    }}
+                >
+                    {muted ? <MicOff size={13} /> : <Mic size={13} />}
+                    {muted ? 'Mic Muted' : 'Mic Live'}
+                </span>
+            </header>
+
+            {/* Clean Futuristic Hero */}
+            <section
+                aria-labelledby="sd-hero-title"
+                style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                    alignItems: 'center',
+                    gap: 24,
+                    padding: '28px 32px',
+                    borderRadius: 24,
+                    background: 'linear-gradient(135deg, rgba(14, 24, 48, 0.85), rgba(8, 14, 28, 0.92))',
+                    border: '1px solid rgba(56, 189, 248, 0.2)',
+                    boxShadow: '0 20px 60px rgba(0, 0, 0, 0.35)',
+                }}
+            >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <span
+                        style={{
+                            fontSize: 11,
+                            letterSpacing: '0.18em',
+                            textTransform: 'uppercase',
+                            color: '#38bdf8',
+                            fontWeight: 600,
+                        }}
+                    >
+                        SPARK 2.0 / NEURAL DECK
+                    </span>
+                    <h1
+                        id="sd-hero-title"
+                        style={{
+                            margin: 0,
+                            fontSize: 'clamp(28px, 4vw, 42px)',
+                            lineHeight: 1.1,
+                            fontWeight: 600,
+                            color: '#f8fafc',
+                        }}
+                    >
+                        Ready when you are.
+                    </h1>
+                    <p style={{ margin: 0, fontSize: 15, color: '#94a3b8', maxWidth: 420 }}>
+                        One voice cockpit for your local AI, memory, and connected devices.
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
+                        <button className="sd-primary" onClick={onCockpit}>
+                            <AudioLines size={18} />
+                            Open Voice Cockpit
+                            <ArrowUpRight size={16} />
+                        </button>
+                        <button
+                            className="sd-text-button"
+                            onClick={onTools}
+                            style={{
+                                padding: '10px 18px',
+                                borderRadius: 999,
+                                border: '1px solid rgba(148, 163, 184, 0.25)',
+                            }}
+                        >
+                            All Tools
+                            <ArrowUpRight size={15} />
+                        </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#64748b' }}>
+                        <ShieldCheck size={14} color="#38bdf8" />
+                        <span>
+                            {typeof graphCount === 'number'
+                                ? `${graphCount.toLocaleString()} local knowledge nodes`
+                                : brainError || 'Local-first privacy active'}
+                        </span>
+                    </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 220 }}>
+                    <HolographicCore
+                        connected={connected}
+                        ready={ready}
+                        graphCount={graphCount}
+                        cpu={percentage(host.cpu_percent)}
+                        memory={percentage(host.ram_percent)}
+                        provider={diagnostics?.ai_provider}
+                    />
+                </div>
+            </section>
+
+            {/* 3 Simple Action Tiles */}
+            <section
+                aria-label="Quick workspaces"
+                style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: 16,
+                }}
+            >
+                {tiles.map(([name, Icon, subtitle, index]) => (
+                    <motion.button
+                        key={name}
+                        onClick={() => navigate(name)}
+                        whileHover={reduced ? {} : { y: -3 }}
+                        style={{
+                            textAlign: 'left',
+                            padding: '20px 22px',
+                            borderRadius: 18,
+                            background: 'rgba(15, 23, 42, 0.72)',
+                            border: '1px solid rgba(56, 189, 248, 0.18)',
+                            color: '#f8fafc',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 10,
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#38bdf8', fontWeight: 600 }}>
+                                <Icon size={18} />
+                                {name}
+                            </span>
+                            <span style={{ fontSize: 11, color: '#64748b', fontFamily: 'monospace' }}>{index}</span>
+                        </div>
+                        <span style={{ fontSize: 13, color: '#94a3b8' }}>{subtitle}</span>
+                    </motion.button>
+                ))}
+            </section>
+
+            {/* Compact Recent Activity */}
+            <section
+                aria-label="Recent activity"
+                style={{
+                    padding: '18px 22px',
+                    borderRadius: 18,
+                    background: 'rgba(10, 18, 36, 0.65)',
+                    border: '1px solid rgba(148, 163, 184, 0.14)',
+                }}
+            >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <span style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#94a3b8' }}>
+                        Recent Session
+                    </span>
+                    <span style={{ fontSize: 12, color: '#38bdf8', fontFamily: 'monospace' }}>
+                        {messages.length.toString().padStart(2, '0')} msgs
+                    </span>
+                </div>
+                {messages.length ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {messages.slice(-3).map((message, index) => (
+                            <div
+                                key={index}
+                                style={{
+                                    display: 'flex',
+                                    gap: 10,
+                                    fontSize: 13,
+                                    color: '#cbd5e1',
+                                    padding: '6px 0',
+                                    borderTop: index > 0 ? '1px solid rgba(148, 163, 184, 0.1)' : 'none',
+                                }}
+                            >
+                                <strong style={{ color: '#38bdf8', minWidth: 48 }}>
+                                    {senderName(message.sender || message.role)}
+                                </strong>
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {String(message.text || message.content || 'Session message')}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p style={{ margin: 0, fontSize: 13, color: '#64748b' }}>
+                        No messages yet. Click <strong>Open Voice Cockpit</strong> to begin.
+                    </p>
+                )}
+            </section>
+        </div>
+    );
 }
