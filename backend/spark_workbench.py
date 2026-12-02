@@ -18,7 +18,7 @@ from spark_sync import IntegrationSync
 from spark_morning_digest import DigestEngine, DigestError, NewsSource
 from spark_messaging_hub import MessagingHub, HubError
 from spark_credential_store import CredentialStore
-from spark_opencode_agent import OpenCodeAgent, OpenCodeError
+from spark_opencode_agent import OpenCodeAgent, OpenCodeError, VOICE_AGENTS, VOICE_MODELS
 from spark_deep_research import ResearchEngine, ResearchError, ResearchSource
 from spark_proactive_agent import ProactiveAgent, ProactiveError, Proposal
 from spark_monitor_agents import MonitorAgents, MonitorError
@@ -36,8 +36,27 @@ from spark_inference_telemetry import Telemetry, TelemetryError
 from spark_inference_backends import (InferenceBackends, BackendError,
                                       IMPLEMENTED_ENGINES)
 from spark_obsidian_integration import obsidian
+from spark_investigator import (
+    ApprovedFileDrafter,
+    CognitiveTaskTracker,
+    InvestigatorError,
+    ProjectMemoryStore,
+    build_investigation_report,
+    check_rea_availability,
+    inspect_local_artifact,
+)
+
+from spark_people_memory import PeopleMemory
 
 ACTION_KEYS = {
+    "people_list": set(),
+    "people_save": {"profile_id", "name", "pronunciation", "relationship", "notes"},
+    "people_delete": {"profile_id", "approved"},
+    "people_recognition_status": set(),
+    "people_recognition_pause": {"paused"},
+    "people_enroll": {"profile_id", "modality", "samples", "consent"},
+    "people_remove_enrollment": {"profile_id", "modality", "approved"},
+    "people_recognize": {"samples"},
     **INTELLIGENCE_ACTIONS,
     "workbench_snapshot": set(),
     "knowledge_notes": {"query"},
@@ -81,6 +100,7 @@ ACTION_KEYS = {
     "hub_receive": {"channel"},
     "hub_history": {"limit"},
     "opencode_status": set(),
+    "opencode_select": {"kind", "name"},
     "opencode_run": {"prompt", "cwd", "timeout"},
     "opencode_diff": {"session"},
     "opencode_test": {"command", "cwd"},
@@ -145,6 +165,28 @@ ACTION_KEYS = {
     "backend_generate": {"engine", "prompt", "consented"},
     "backend_opt_in": {"engine", "approved_by", "measured_ram_gb"},
     "backend_events": {"engine", "limit"},
+    "project_memory_remember": {"kind", "title", "content", "source", "verified_by", "tags", "metadata"},
+    "project_memory_list": {"kind", "query"},
+    "project_memory_update": {"entry_id", "title", "content", "source", "verified", "verified_by"},
+    "project_memory_delete": {"entry_id"},
+    "project_memory_export": {"format"},
+    "playbook_record_run": {"workflow_key", "title", "steps", "succeeded", "evidence"},
+    "playbook_list": {"status"},
+    "playbook_review": {"playbook_id", "adopt"},
+    "task_start": {"goal", "task_id", "plan_steps"},
+    "task_load": {"task_id"},
+    "task_evidence": {"task_id", "kind", "summary", "source", "ref"},
+    "task_context": {"task_id", "modality", "label", "summary", "ref", "sha256"},
+    "task_landmark": {"task_id", "label", "selector", "url", "text", "role", "bounds"},
+    "task_revalidate_landmark": {"task_id", "landmark_id", "result"},
+    "task_assumption": {"task_id", "text", "status"},
+    "task_hypothesis": {"task_id", "cause", "confidence", "supporting"},
+    "task_revise": {"task_id", "reason", "plan_steps", "selected_check", "next_action", "blocker", "status"},
+    "rea_check_availability": set(),
+    "rea_inspect_artifact": {"path"},
+    "investigation_report": {"problem", "reproduction_status", "observed_evidence", "hypotheses", "proposed_fix", "verification_steps", "sources", "title"},
+    "draft_file": {"target_path", "content", "preserve_existing"},
+    "approve_file_draft": {"draft_id", "approved"},
 }
 
 
@@ -163,6 +205,7 @@ class Workbench:
         # The scoped OpenCode root is SPARK's own repository: sessions may
         # only work inside it, and every other path is refused.
         self.opencode = OpenCodeAgent(REPOSITORY_ROOT)
+        self.opencode_profiles = {}
         self.research = ResearchEngine([
             ResearchSource("local-snapshots", self._snapshot_docs),
             ResearchSource("obsidian-vault", self._obsidian_docs),
@@ -235,6 +278,13 @@ class Workbench:
                                           hardware_ram_gb=ram_gb,
                                           telemetry=self.telemetry)
         self._attach_engine_adapters()
+        self.project_memory = ProjectMemoryStore(workspace.skills.root.parent)
+        self.people_memory = PeopleMemory(workspace.skills.root.parent)
+        self.cognitive_tasks = CognitiveTaskTracker(workspace.skills.root.parent)
+        self.file_drafter = ApprovedFileDrafter([
+            workspace.skills.root.parent,
+            REPOSITORY_ROOT,
+        ])
 
     def _snapshot_freshness_check(self):
         """Persistent monitor: report stale read-only integration snapshots."""
@@ -324,6 +374,30 @@ class Workbench:
         if not isinstance(project, str) or len(project) > 60:
             raise WorkbenchError("Invalid project identifier.")
         self.productivity.skills._file(project)
+        recognition = {
+            "people_recognition_status": self.people_memory.status,
+            "people_recognition_pause": self.people_memory.pause,
+            "people_enroll": self.people_memory.enroll,
+            "people_remove_enrollment": self.people_memory.remove_enrollment,
+            "people_recognize": self.people_memory.recognize,
+        }.get(action)
+        if recognition:
+            try:
+                result = await asyncio.to_thread(recognition, project, **payload)
+                return {"people_recognition": result, "operation": action}
+            except ValueError as error:
+                raise WorkbenchError(str(error)) from None
+        if action in ("people_list", "people_save", "people_delete"):
+            try:
+                if action == "people_list":
+                    return {"people_profiles": await asyncio.to_thread(self.people_memory.list, project)}
+                if action == "people_save":
+                    return await asyncio.to_thread(self.people_memory.save, project, **payload)
+                if payload["approved"] is not True:
+                    raise ValueError("Confirm profile deletion before proceeding.")
+                return await asyncio.to_thread(self.people_memory.delete, project, payload["profile_id"])
+            except ValueError as error:
+                raise WorkbenchError(str(error)) from None
         if action == 'knowledge_notes':
             return await asyncio.to_thread(obsidian.search, text(payload['query'], 200), 20)
         if action == 'knowledge_note':
@@ -371,6 +445,13 @@ class Workbench:
         if action in ("hub_configure", "hub_disconnect", "hub_approve", "hub_send",
                       "hub_receive", "hub_history"):
             return await self._hub(action, payload)
+        if action == "opencode_select":
+            choices = {"model": VOICE_MODELS, "agent": VOICE_AGENTS}
+            kind, name = payload["kind"], payload["name"]
+            if not isinstance(kind, str) or not isinstance(name, str) or name not in choices.get(kind, {}):
+                raise WorkbenchError("Choose the balanced or fast model, or the coding or planning agent.")
+            self.opencode_profiles.setdefault(project, {})[kind] = choices[kind][name]
+            return {"kind": kind, "name": name, **self.opencode_profiles[project]}
         if action == "opencode_run":
             if not payload["cwd"] or payload["cwd"] == "REPO_ROOT":
                 cwd = None
@@ -379,7 +460,8 @@ class Workbench:
             try:
                 return await asyncio.to_thread(
                     self.opencode.run, payload["prompt"], cwd=cwd,
-                    timeout=int(payload["timeout"]))
+                    timeout=int(payload["timeout"]),
+                    **self.opencode_profiles.get(project, {}))
             except OpenCodeError as error:
                 raise WorkbenchError(str(error)) from None
         if action == "opencode_diff":
@@ -489,13 +571,15 @@ class Workbench:
 
     def _candidate_policy(self, key):
         """Resolve an activated candidate back to its registered policy."""
-        row = next((c for c in self.learning.candidates() if c["key"] == key), None)
+        with self.learning_store._db() as db:
+            row = db.execute(
+                "SELECT policy_id FROM candidate_bindings WHERE key=?", (key,)
+            ).fetchone()
         if not row:
-            raise LearningError("Candidate not found.")
-        policy = self.learning_policies.get(row["definition"])
+            raise LearningError("Candidate not found or lacks verified binding; re-propose.")
+        policy = self.learning_policies.get(row["policy_id"])
         if policy is None:
-            raise LearningError("Candidate policy is not registered on this "
-                                "host: " + str(row["definition"]))
+            raise LearningError("Candidate policy is not registered on this host.")
         return policy
 
     def _learning_action(self, action, data):
@@ -527,25 +611,21 @@ class Workbench:
                     raise LearningError("Only a policy registered on this host "
                                         "can be proposed: " + name)
                 return self.learning.propose(data["name"], policy,
-                                             data["task_class"])
+                                             data["task_class"], policy_id=name)
             if action == "learning_activate":
-                policy = self._candidate_policy(data["key"])
-                result = self.learning.activate(data["key"],
-                                                approved_by=data["approved_by"])
-                self.router.set_policy(policy)
-                return result
+                self._candidate_policy(data["key"])
+                return self.learning.activate(data["key"],
+                                              approved_by=data["approved_by"])
             if action == "learning_rollback":
-                result = self.learning.rollback(data["key"])
-                self.router.set_policy(policy_always_local)
-                return result
+                return self.learning.rollback(data["key"])
             # learning_status
-            registered = {row["definition"] for row in self.learning.candidates()
-                          if row["definition"] in self.learning_policies}
-            return {"candidates": self.learning.candidates(),
+            candidates = self.learning.candidates()
+            bindings = self.learning_store.active_bindings()
+            return {"candidates": candidates,
                     "measured_summary": self.learning_store.model_summary(),
-                    "active_policy": getattr(self.router.current_policy,
-                                             "__name__", "policy"),
-                    "registered_policies": sorted(registered)}
+                    "active_policy": "latency_policy_frozen" if bindings else "policy_always_local",
+                    "active_bindings": bindings,
+                    "registered_policies": sorted(self.learning_policies)}
         except (LearningError, ValueError, TypeError) as error:
             # LearningError is a ValueError subclass; both stay workbench-shaped.
             raise WorkbenchError(str(error)) from None
@@ -939,6 +1019,83 @@ class Workbench:
         except (BackendError, ValueError, TypeError, OSError) as error:
             raise WorkbenchError(str(error)) from None
 
+    def _investigator_action(self, action, project, data):
+        try:
+            if action == "project_memory_remember":
+                return self.project_memory.remember(
+                    project,
+                    kind=data["kind"], title=data["title"], content=data["content"],
+                    source=data["source"], verified_by=data.get("verified_by") or "spark",
+                    tags=data.get("tags"), metadata=data.get("metadata"),
+                )
+            if action == "project_memory_list":
+                return self.project_memory.list_entries(project, kind=data.get("kind"), query=data.get("query"))
+            if action == "project_memory_update":
+                return self.project_memory.update_entry(
+                    project, data["entry_id"],
+                    title=data.get("title"), content=data.get("content"),
+                    source=data.get("source"), verified=bool(data.get("verified", True)),
+                    verified_by=data.get("verified_by") or "user",
+                )
+            if action == "project_memory_delete":
+                return self.project_memory.delete_entry(project, data["entry_id"])
+            if action == "project_memory_export":
+                return {"format": data.get("format") or "json", "content": self.project_memory.export_entries(project, fmt=data.get("format") or "json")}
+            if action == "playbook_record_run":
+                return self.project_memory.record_workflow_run(
+                    project, workflow_key=data["workflow_key"], title=data["title"],
+                    steps=data["steps"], succeeded=bool(data["succeeded"]), evidence=data.get("evidence") or "",
+                )
+            if action == "playbook_list":
+                return self.project_memory.list_playbooks(project, status=data.get("status"))
+            if action == "playbook_review":
+                return self.project_memory.review_playbook(project, data["playbook_id"], adopt=bool(data["adopt"]))
+            if action == "task_start":
+                return self.cognitive_tasks.start_task(project, goal=data["goal"], task_id=data.get("task_id"), plan_steps=data.get("plan_steps"))
+            if action == "task_load":
+                state = self.cognitive_tasks.load_task(project, data["task_id"])
+                return {**state, "summary": self.cognitive_tasks.summarize(state)}
+            if action == "task_evidence":
+                return self.cognitive_tasks.add_evidence(project, data["task_id"], kind=data["kind"], summary=data["summary"], source=data["source"], ref=data.get("ref") or "")
+            if action == "task_context":
+                return self.cognitive_tasks.add_context_item(project, data["task_id"], modality=data["modality"], label=data["label"], summary=data["summary"], ref=data.get("ref") or "", sha256=data.get("sha256") or "")
+            if action == "task_landmark":
+                return self.cognitive_tasks.save_landmark(project, data["task_id"], label=data["label"], selector=data["selector"], url=data["url"], text=data.get("text") or "", role=data.get("role") or "", bounds=data.get("bounds"))
+            if action == "task_revalidate_landmark":
+                return self.cognitive_tasks.record_landmark_revalidation(project, data["task_id"], data["landmark_id"], data["result"])
+            if action == "task_assumption":
+                return self.cognitive_tasks.track_assumption(project, data["task_id"], text=data["text"], status=data.get("status") or "unverified")
+            if action == "task_hypothesis":
+                return self.cognitive_tasks.add_hypothesis(project, data["task_id"], cause=data["cause"], confidence=data.get("confidence", 0.5), supporting=data.get("supporting"))
+            if action == "task_revise":
+                return self.cognitive_tasks.revise_plan(
+                    project, data["task_id"], reason=data["reason"],
+                    plan_steps=data.get("plan_steps"), selected_check=data.get("selected_check"),
+                    next_action=data.get("next_action"), blocker=data.get("blocker"), status=data.get("status"),
+                )
+            if action == "rea_check_availability":
+                return check_rea_availability()
+            if action == "rea_inspect_artifact":
+                return inspect_local_artifact(data["path"], REPOSITORY_ROOT)
+            if action == "investigation_report":
+                return build_investigation_report(
+                    problem=data["problem"], reproduction_status=data["reproduction_status"],
+                    observed_evidence=data.get("observed_evidence") or [], hypotheses=data.get("hypotheses") or [],
+                    proposed_fix=data.get("proposed_fix") or "", verification_steps=data.get("verification_steps") or [],
+                    sources=data.get("sources"), title=data.get("title"),
+                )
+            if action == "draft_file":
+                return self.file_drafter.create_draft(
+                    data["target_path"], data["content"], preserve_existing=bool(data.get("preserve_existing", True)), project=project,
+                )
+            if action == "approve_file_draft":
+                if type(data["approved"]) is not bool:
+                    raise InvestigatorError("Draft approval requires a boolean decision.")
+                return self.file_drafter.approve_and_save(data["draft_id"], approved=data["approved"], project=project)
+        except InvestigatorError as error:
+            raise WorkbenchError(str(error)) from None
+        raise WorkbenchError("Unsupported investigator operation.")
+
     def _execute(self, action, project, data):
         p, o = self.productivity, self.office
         if action in ("trace_capture", "trace_label", "trace_labeled",
@@ -968,6 +1125,15 @@ class Workbench:
         if action in ("backend_describe", "backend_probe", "backend_generate",
                       "backend_opt_in", "backend_events"):
             return self._backends_action(action, data)
+        if action in (
+            "project_memory_remember", "project_memory_list", "project_memory_update", "project_memory_delete", "project_memory_export",
+            "playbook_record_run", "playbook_list", "playbook_review",
+            "task_start", "task_load", "task_evidence", "task_context", "task_landmark",
+            "task_revalidate_landmark", "task_assumption", "task_hypothesis", "task_revise",
+            "rea_check_availability", "rea_inspect_artifact", "investigation_report",
+            "draft_file", "approve_file_draft",
+        ):
+            return self._investigator_action(action, project, data)
         if action == "digest_status": return self.digest.status()
         if action == "proactive_inbox": return self.proactive.inbox(
             state=data["state"] or None, limit=data["limit"] or 50)
@@ -976,7 +1142,8 @@ class Workbench:
         if action == "monitor_cancel": return self.monitors.cancel(data["name"])
         if action == "monitor_acknowledge": return self.monitors.acknowledge(
             data["key"])
-        if action == "opencode_status": return self.opencode.status()
+        if action == "opencode_status":
+            return {**self.opencode.status(), "selection": self.opencode_profiles.get(project, {}).copy()}
         if action == "hub_status": return self.messaging.status()
         if action == "digest_history": return self._digest_history(data["limit"])
         if action == "digest_ack": return self._digest_ack(data["digest"])

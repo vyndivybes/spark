@@ -60,7 +60,7 @@ def _run_git(*args):
         completed = subprocess.run(
             ["git", *args],
             cwd=str(PROJECT_ROOT), capture_output=True, text=True,
-            timeout=SUBPROCESS_TIMEOUT,
+            env=os.environ.copy(), timeout=SUBPROCESS_TIMEOUT,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         return None, _clip(f"git command failed: {error}")

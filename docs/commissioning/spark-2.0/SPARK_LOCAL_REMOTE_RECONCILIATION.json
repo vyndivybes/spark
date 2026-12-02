@@ -1,0 +1,36 @@
+{
+  "audit_date": "2026-12-03",
+  "active_local_installation": "C:\\Users\\shyam\\spark-2",
+  "other_local_paths": {
+    "C:\\Users\\ASUS\\spark": false,
+    "C:\\Users\\shyam\\spark": true,
+    "C:\\Users\\shyam\\.omniroute": true
+  },
+  "local_git": {
+    "branch": "codex/spark-2.0",
+    "head": "8dc6be9263637d04ab5badff30b13e23d1bca53d",
+    "origin_remote": "E:\\SPARK-Reinstall-2026-11-25\\SPARK-2.bundle",
+    "working_tree": {"modified": 53, "untracked": 65},
+    "root_cause_of_github_divergence": "origin points to the offline reinstall bundle instead of https://github.com/vyndivybes/spark.git"
+  },
+  "github_remote": {
+    "repo": "https://github.com/vyndivybes/spark",
+    "remote_main_head": "3fa32ae81d87d22fdb1dbb107db7543005d8bc46",
+    "open_prs": [
+      {"number": 73, "branch": "ui/u02-spark-unified-composer", "disposition": "RECONCILE_WITH_SPARK2"},
+      {"number": 67, "branch": "codex/verify-rea-voice-preview", "disposition": "RECONCILE_WITH_SPARK2"},
+      {"number": 56, "branch": "feat/rea-brahma-capability-composer", "disposition": "RECONCILE_WITH_SPARK2"},
+      {"number": 55, "branch": "feature/hands-free-browser-presenter", "disposition": "SUPERSEDED_LOCALLY_VERIFY_AND_CLOSE"},
+      {"number": 53, "branch": "integrations/fireflies-mcp-20261029", "disposition": "HOLD_EXTERNAL_OAUTH"},
+      {"number": 52, "branch": "codex/spark-openclaw-rex-bridge-20261026", "disposition": "HOLD_GATEWAY_DEPENDENCY"},
+      {"number": 48, "branch": "codex/google-executive-briefing", "disposition": "RECONCILE_WITH_SPARK2"}
+    ],
+    "open_issues": [58, 64]
+  },
+  "safe_reconciliation_steps": [
+    "git remote add github https://github.com/vyndivybes/spark.git",
+    "git fetch github",
+    "Review and commit verified changes on codex/spark-2.0 (excluding backend/.env and any secrets)",
+    "git push -u github codex/spark-2.0 and open consolidated PR against github/main"
+  ]
+}

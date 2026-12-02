@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from spark_workspace import SparkWorkspace
+from spark_workbench_voice import parse_workbench_command
 from spark_workbench import ACTION_KEYS, REPOSITORY_ROOT, Workbench
 from spark_productivity import WorkbenchError
 
@@ -35,6 +36,23 @@ class OpenCodeWorkbenchWiringTests(unittest.IsolatedAsyncioTestCase):
         for action in ("opencode_status", "opencode_run", "opencode_diff",
                        "opencode_test"):
             self.assertIn(action, ACTION_KEYS)
+
+    async def test_voice_selection_drives_cli_only_for_its_project(self):
+        for phrase in ("Spark, switch to the OpenCode fast model.",
+                       "Spark, load the planning agent."):
+            intent = parse_workbench_command(phrase)
+            self.assertEqual(intent["action"], "opencode_select")
+            await self.action(intent["action"], **intent["payload"])
+        recorded = []
+        self.workbench.opencode._runner = lambda command, *_: (recorded.append(command) or 0, "Plan result", "")
+        result = await self.action("opencode_run", prompt="Summarize the project.",
+                                   cwd="", timeout=300)
+        self.assertEqual(result["model"], "spark-local/spark-fast:16k")
+        self.assertEqual(result["agent"], "plan")
+        self.assertEqual(recorded[0][2:6],
+                         ["--model", "spark-local/spark-fast:16k", "--agent", "plan"])
+        other = await self.workbench.execute("opencode_status", "other", {})
+        self.assertEqual(other["selection"], {})
 
     async def test_status_reports_discovery_and_boundaries(self):
         status = await self.action("opencode_status")

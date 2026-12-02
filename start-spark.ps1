@@ -329,6 +329,28 @@ if ($mcpServers) {
     Write-Warning 'No MCP service could be registered; architecture, temporal graph and Hermes queries will be unavailable.'
 }
 
+# The OpenCode Workbench project uses Ollama on loopback.
+try {
+    $openCodeModel = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'opencode.json') | ConvertFrom-Json).model
+    if ($openCodeModel -like 'spark-local/*' -and
+        -not (Get-NetTCPConnection -State Listen -LocalPort 11435 -ErrorAction SilentlyContinue)) {
+        $ollama = Get-Command ollama.exe -ErrorAction Stop
+        $ollamaLogs = Join-Path $env:LOCALAPPDATA 'SPARK\logs'
+        New-Item -ItemType Directory -Path $ollamaLogs -Force | Out-Null
+        $previousOllamaHost = $env:OLLAMA_HOST
+        try {
+            $env:OLLAMA_HOST = '127.0.0.1:11435'
+            Start-Process -FilePath $ollama.Source -ArgumentList 'serve' -WindowStyle Hidden `
+                -RedirectStandardOutput (Join-Path $ollamaLogs "ollama-$PID.log") `
+                -RedirectStandardError (Join-Path $ollamaLogs "ollama-$PID-error.log")
+        } finally {
+            $env:OLLAMA_HOST = $previousOllamaHost
+        }
+    }
+} catch {
+    Write-Warning 'Ollama could not start for the OpenCode Workbench. Check the local installation and SPARK logs.'
+}
+
 if ($EnableOpenCodeGateway) {
     try { & (Join-Path $PSScriptRoot 'scripts\start-opencode-gateway.ps1') }
     catch { Write-Warning 'OpenCode gateway could not start. Other SPARK integrations remain available; check its local setup.' }

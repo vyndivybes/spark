@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import PeopleRecognition from './PeopleRecognition';
 
 const buttonStyle = 'rounded-lg border border-cyan-600/50 bg-cyan-950/50 px-3 py-2 text-sm font-semibold text-cyan-100 hover:bg-cyan-800/60 disabled:opacity-40';
 const panelStyle = 'rounded-xl border border-cyan-500/20 bg-black/40 p-3';
@@ -62,6 +63,35 @@ export const CAPABILITY_PAGES = [
      status:'research_run',
      actions:[
         {action:'research_run', label:'Run research', fields:[{key:'question',type:'text',def:''},{key:'max_hops',type:'number',def:4}]},
+        {action:'rea_inspect_artifact', label:'Inspect local artifact', fields:[{key:'path',type:'text',def:''}], note:'Use a path inside the SPARK repository. Returns local file evidence.'},
+        {action:'project_memory_list', label:'Find project memories', fields:[{key:'query',type:'text',def:''},{key:'kind',type:'hidden',def:null}]},
+        {action:'project_memory_remember', label:'Remember project context', fields:[
+            {key:'kind',type:'text',def:'decision'},{key:'title',type:'text',def:''},
+            {key:'content',type:'textarea',def:''},{key:'source',type:'text',def:''},
+            {key:'verified_by',type:'hidden',def:'owner'},{key:'tags',type:'hidden',def:null},{key:'metadata',type:'hidden',def:null}],
+            note:'Use a short summary and its source. Leave credentials and raw captures out.'},
+        {action:'project_memory_update', label:'Correct memory', fields:[
+            {key:'entry_id',type:'text',def:''},{key:'content',type:'textarea',def:'',input:'corrected_content'},
+            {key:'title',type:'hidden',def:null},{key:'source',type:'hidden',def:null},
+            {key:'verified',type:'hidden',def:false},{key:'verified_by',type:'hidden',def:null}]},
+        {action:'project_memory_export', label:'Export memory as Markdown', fields:[{key:'format',type:'hidden',def:'markdown'}]},
+        {action:'people_list', label:'Load People Memory', fields:[]},
+        {action:'people_save', label:'Save person profile', fields:[
+            {key:'profile_id',type:'text',def:'',note:'Leave blank for a new person. Enter owner for your own profile.'},
+            {key:'name',type:'text',def:''},{key:'pronunciation',type:'text',def:''},
+            {key:'relationship',type:'text',def:''},{key:'notes',type:'textarea',def:''}]},
+        {action:'task_start', label:'Start investigation', fields:[{key:'goal',type:'text',def:''},
+            {key:'task_id',type:'hidden',def:null},{key:'plan_steps',type:'hidden',def:null}]},
+        {action:'task_load', label:'Resume investigation', fields:[{key:'task_id',type:'text',def:''}]},
+        {action:'investigation_report', label:'Generate investigation report', fields:[
+            {key:'problem',type:'textarea',def:''},{key:'reproduction_status',type:'text',def:''},
+            {key:'observed_evidence',type:'json',def:'',note:'Evidence array with summary and source'},
+            {key:'hypotheses',type:'json',def:'',note:'Hypothesis array with cause'},
+            {key:'proposed_fix',type:'textarea',def:''},{key:'verification_steps',type:'json',def:'',note:'Verification steps as a JSON array'},
+            {key:'title',type:'hidden',def:null},{key:'sources',type:'hidden',def:null}]},
+        {action:'draft_file', label:'Preview file draft', fields:[
+            {key:'target_path',type:'text',def:''},{key:'content',type:'textarea',def:''},
+            {key:'preserve_existing',type:'hidden',def:true}]},
      ]},
     {id:'messaging-hub', num:'06', title:'Messaging Hub',
      blurb:'Per-channel states across seven providers: allowlisted inbound, rate-limited approved outbound, honest configured-untested reporting.',
@@ -187,8 +217,10 @@ function castField(field, raw) {
 
 export function buildPayload(fields, values) {
     const payload={};
-    for(const field of fields)
-        payload[field.key]=field.type==='bool' ? (values[field.key] ?? field.def) : castField(field, values[field.key]);
+    for(const field of fields){
+        const value=values[field.input ?? field.key] ?? field.def;
+        payload[field.key]=['bool','hidden'].includes(field.type) ? value : castField(field,value);
+    }
     return payload;
 }
 
@@ -223,11 +255,13 @@ export default function CapabilitiesCenter({socket, visible=true, project:rawPro
     const [lastResult,setLastResult]=useState(null);
     const [values,setValues]=useState({});
     const counter=useRef(0);
+    const pendingProject=useRef(null);
     const page=CAPABILITY_PAGES.find(p=>p.id===pageId) || CAPABILITY_PAGES[0];
 
     const request=(action,payload={})=>{
         if(!socket.connected){setNotice('SPARK backend is not connected.');return;}
         counter.current+=1;
+        pendingProject.current=project;
         setWorking(true);
         socket.emit('workspace_action',{workspace_token:socket.workspaceToken,
             request_id:`capabilities-${counter.current}`,action,project,payload});
@@ -236,7 +270,8 @@ export default function CapabilitiesCenter({socket, visible=true, project:rawPro
     useEffect(()=>{
         if(!visible) return undefined;
         const listener=(data)=>{
-            if(!data || typeof data.action!=='string' || !data.request_id?.startsWith('capabilities-')) return;
+            if(!data || typeof data.action!=='string' || pendingProject.current!==project ||
+                data.request_id!==`capabilities-${counter.current}`) return;
             setWorking(false);
             if(!data.ok){setNotice(`${data.action.replace(/_/g,' ')} was refused: ${String(data.message||'action failed.')}`);return;}
             setLastResult(data.result || null);
@@ -249,7 +284,9 @@ export default function CapabilitiesCenter({socket, visible=true, project:rawPro
 
     useEffect(()=>{
         if(!visible) return;
+        pendingProject.current=null;
         setStatusResult(null);
+        setWorking(false);
         setValues({});
         setLastResult(null);
         if(page.status==='research_run'){
@@ -258,21 +295,22 @@ export default function CapabilitiesCenter({socket, visible=true, project:rawPro
             setNotice('Enter a research question and press Run.');
         } else if(socket.connected) request(page.status);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    },[pageId,visible]);
+    },[pageId,project,visible]);
 
     function fieldCell(field) {
+        const input=field.input ?? field.key;
         if(field.type==='bool')
             return <label className="flex items-center gap-2 text-sm text-cyan-100">
                 <input type="checkbox" checked={values[field.key] ?? field.def}
                     onChange={event=>setValues(v=>({...v,[field.key]:event.target.checked}))}/>
                 {field.label ?? field.key}</label>;
-        if(field.type==='json')
+        if(field.type==='json' || field.type==='textarea')
             return <textarea className={inputStyle+' font-mono min-h-[2.5rem]'} rows={field.key==='manifest'? 6:3}
                 placeholder={field.note||field.key}
-                value={values[field.key] ?? (field.def!==''? field.def:'')}
-                onChange={event=>setValues(v=>({...v,[field.key]:event.target.value}))}/>;
+                value={values[input] ?? field.def}
+                onChange={event=>setValues(v=>({...v,[input]:event.target.value}))}/>;
         return <input type={field.type==='number'?'number':'text'} className={inputStyle}
-            placeholder={field.key}
+            placeholder={field.note || field.key}
             value={values[field.key] ?? field.def}
             onChange={event=>setValues(v=>({...v,[field.key]:event.target.value}))}/>;
     }
@@ -315,6 +353,9 @@ export default function CapabilitiesCenter({socket, visible=true, project:rawPro
                     {statusResult!==null && <div className="mt-2 text-xs text-cyan-200">{statusText}</div>}
                 </div>
                 <div className="space-y-3">
+                    {visible && page.id==='deep-research' &&
+                        <PeopleRecognition key={project} request={request} result={lastResult} working={working}
+                            buttonStyle={buttonStyle} panelStyle={panelStyle}/>}
                     {page.actions.map(spec=>(
                         <div key={spec.action} className={panelStyle}>
                             <div className="flex items-center justify-between gap-2">
@@ -322,9 +363,9 @@ export default function CapabilitiesCenter({socket, visible=true, project:rawPro
                                 <button type="button" className={buttonStyle} disabled={working}
                                     onClick={()=>runAction(spec)}>{spec.label}</button>
                             </div>
-                            {spec.fields.length>0 &&
+                            {spec.fields.some(field=>field.type!=='hidden') &&
                                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                                    {spec.fields.map(field=><div key={field.key}>{fieldCell(field)}</div>)}
+                                    {spec.fields.filter(field=>field.type!=='hidden').map(field=><div key={field.key}>{fieldCell(field)}</div>)}
                                 </div>}
                             {spec.note && <p className="mt-1 text-xs text-slate-400">{spec.note}</p>}
                         </div>
@@ -334,6 +375,41 @@ export default function CapabilitiesCenter({socket, visible=true, project:rawPro
                         <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words text-xs text-slate-300"
                             style={{fontFamily:'monospace'}}>
                             {JSON.stringify(lastResult,null,2).slice(0,4000)}</pre>
+                        {typeof lastResult.markdown==='string' && (
+                            <button type="button" className={buttonStyle} disabled={working}
+                                onClick={()=>setValues(v=>({...v,content:lastResult.markdown}))}>
+                                Use report in file draft
+                            </button>
+                        )}
+                        {lastResult.people_profiles?.map(profile=>(
+                            <div key={profile.id} className="mt-2 flex flex-wrap items-center gap-2">
+                                <span>{profile.name}{profile.id==='owner' ? ' (owner profile)' : ''}</span>
+                                <button type="button" className={buttonStyle} disabled={working}
+                                    onClick={()=>setValues(v=>({...v,profile_id:profile.id,name:profile.name,
+                                        pronunciation:profile.pronunciation,relationship:profile.relationship,notes:profile.notes}))}>
+                                    Edit profile
+                                </button>
+                                <button type="button" className={buttonStyle} disabled={working}
+                                    onClick={()=>{
+                                        if(window.confirm(`Delete the People Memory profile for ${profile.name}?`))
+                                            request('people_delete',{profile_id:profile.id,approved:true});
+                                    }}>
+                                    Delete profile
+                                </button>
+                            </div>
+                        ))}
+                        {lastResult.draft_id && lastResult.target_path && !lastResult.saved && (
+                            <div className="mt-2 flex gap-2">
+                                <button type="button" className={buttonStyle} disabled={working}
+                                    onClick={()=>request('approve_file_draft',{draft_id:lastResult.draft_id,approved:true})}>
+                                    Approve and save
+                                </button>
+                                <button type="button" className={buttonStyle} disabled={working}
+                                    onClick={()=>request('approve_file_draft',{draft_id:lastResult.draft_id,approved:false})}>
+                                    Discard draft
+                                </button>
+                            </div>
+                        )}
                     </div>}
                 </div>
             </div>

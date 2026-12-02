@@ -7,6 +7,7 @@ const INVOKE_CHANNELS = new Set([
     'spark:workspace-token',
     'spark:rea-preview',
     'spark:brain-display',
+    'spark:cockpit-nodes',
     'spark:local-records',
     'spark:open-experience',
     'spark:open-grounding-source',

@@ -6,6 +6,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'backend'))
 from spark_rea import ReaError,call_sequence
 from spark_rea_targets import public_url,cdp_endpoint,target_path,select_analysis
@@ -49,6 +50,7 @@ class BlueprintTests(unittest.TestCase):
    self.assertIn('Original Inventory',new);self.assertNotIn('%%SPARK_BLUEPRINT%%',new)
    self.assertEqual((e.folder('default',r['id'])/'app'/'index.html').read_bytes(),old)
 
+@patch.dict('os.environ', {}, clear=True)
 class FreeRouteTests(unittest.TestCase):
  def catalog(self,price='0'):return {'data':[{'id':MODEL,'pricing':{'prompt':price,'completion':'0'}}]}
  def test_only_verified_zero_route_is_allowed(self):
@@ -60,7 +62,6 @@ class FreeRouteTests(unittest.TestCase):
   with self.assertRaises(FreeInferenceError):g.generate({'sections':[]},'Original stock app',False)
   self.assertEqual(calls,[])
  def test_missing_key_blocks_before_catalog_or_generation(self):
-  from unittest.mock import patch
   calls=[]
   with patch.dict('os.environ',{},clear=True):
    with self.assertRaises(FreeInferenceError):FreeBlueprintGenerator(lambda *a,**k:calls.append(a)).generate({'sections':[]},'Original stock app',True)
@@ -82,6 +83,36 @@ class FreeRouteTests(unittest.TestCase):
    raise FreeInferenceError('rate limited')
   with self.assertRaises(FreeInferenceError):FreeBlueprintGenerator(transport,key='fixture').generate({'sections':[]},'Original stock app',True)
   self.assertEqual(calls,[MODELS_URL,CHAT_URL])
+
+class OpenClawRouteTests(unittest.TestCase):
+ def test_configured_openclaw_receives_only_the_approved_blueprint_request(self):
+  calls=[]
+  def transport(url,body,key):
+   calls.append((url,body,key))
+   return {'choices':[{'finish_reason':'stop','message':{'content':json.dumps(BLUEPRINT)}}]}
+  with patch.dict('os.environ',{'SPARK_REA_OPENCLAW_TOKEN':'fixture','SPARK_REA_OPENCLAW_PORT':'18890'},clear=True):
+   generator=FreeBlueprintGenerator(transport,key='free-route')
+   with self.assertRaises(FreeInferenceError):
+    generator.generate({'sections':[]},'Original stock app',False)
+   result=generator.generate({'sections':[{'title':'Evidence','text':'x'*7000}]},'Original stock app',True)
+  self.assertEqual(result['blueprint'],BLUEPRINT)
+  self.assertEqual(result['qualification']['provider'],'OpenClaw')
+  [(url,body,key)]=calls
+  self.assertEqual(url,'http://127.0.0.1:18890/v1/chat/completions')
+  self.assertEqual(key,'fixture')
+  self.assertEqual(body['model'],'openclaw/spark-rea')
+  self.assertEqual(len(json.loads(body['messages'][1]['content'])['untrusted_report_excerpt']),6000)
+
+ def test_invalid_openclaw_output_does_not_fall_back(self):
+  calls=[]
+  def transport(url,**kwargs):
+   calls.append(url)
+   return {'choices':[{'finish_reason':'stop','message':{'content':'{}'}}]}
+  with patch.dict('os.environ',{'SPARK_REA_OPENCLAW_TOKEN':'fixture'},clear=True):
+   with self.assertRaises(FreeInferenceError):
+    FreeBlueprintGenerator(transport,key='free-route').generate({'sections':[]},'Original stock app',True)
+  self.assertEqual(calls,['http://127.0.0.1:18789/v1/chat/completions'])
+
 
 class TargetPolicyTests(unittest.TestCase):
  def test_public_url_and_host_owned_cdp(self):

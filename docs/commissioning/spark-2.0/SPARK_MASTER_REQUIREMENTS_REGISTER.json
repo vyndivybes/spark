@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "audit_date": "2026-12-03",
+  "repository": "C:\\Users\\shyam\\spark-2",
+  "base_commit": "8dc6be9263637d04ab5badff30b13e23d1bca53d",
+  "branch": "codex/spark-2.0",
+  "financial_expenditure_inr": 0,
+  "capabilities": [
+    {"id": "CA12B", "name": "Production inference evidence & failure distinction", "status": "FINISHED", "paths": ["backend/spark_inference_receipts.py", "backend/spark_inference_chain.py", "backend/spark_local_llm.py"], "evidence": "7/7 live local Ollama receipts + 11/11 focused tests; provider_failure/missing_revision/correctness separated"},
+    {"id": "CA12C", "name": "Comparative model learning (train/val/held-out)", "status": "FINISHED", "paths": ["backend/spark_trace_learning.py"], "evidence": "Local Ollama structured JSON (spark-qwen:16k 19/20) + Groq free tier (openai/gpt-oss-120b 20/20, 100%, 0 unsafe, 907ms)"},
+    {"id": "CA12D", "name": "Automatic revision-specific candidate generation (6 gates)", "status": "FINISHED", "paths": ["backend/spark_model_governance.py"], "evidence": "All 6 gates + SHA-256 dedup verified; Groq rc-16cb98989ee25be7861b7cb4a2206167 proposed"},
+    {"id": "CA12E", "name": "Governed model activation & fallback", "status": "FINISHED", "paths": ["backend/spark_model_governance.py", "backend/spark_status_routes.py", "backend/server.py"], "evidence": "Owner-approved (owner:shyam, receipt db60f7cb788846b5a0f905a7a5d5bf83), installed in workspace model-governance.sqlite3, live HTTP 200 governed_binding verified with Ollama fallback"},
+    {"id": "CA12F", "name": "Monitoring & controlled rollback", "status": "PARTIAL", "paths": ["backend/spark_inference_receipts.py", "backend/spark_model_governance.py"], "evidence": "Backend revision-change across restart + isolated live-Ollama rollback PASS; live Electron window smoke check pending user desktop icon launch"},
+    {"id": "CA12G", "name": "Final integration & regressions", "status": "FINISHED", "paths": ["spark.py", "backend/spark_socket_server.py"], "evidence": "Root spark.py delegates to backend/spark.py; 1383 Python passed, 225 Node passed, vite build PASS, Electron syntax PASS"},
+    {"id": "CV01-CV06", "name": "Cinematic Gemini Live voice, AEC, continuous conversation", "status": "FINISHED", "paths": ["backend/spark.py", "src/audio/BrowserEchoAudio.mjs"], "evidence": "Frozen qualified baseline preserved"},
+    {"id": "CV04", "name": "Groq free-tier inference provider", "status": "FINISHED", "paths": ["backend/spark_inference_chain.py", "backend/spark_status_routes.py"], "evidence": "20/20 (100%) on openai/gpt-oss-120b, owner-approved and live-wired"},
+    {"id": "BC01-BC07", "name": "Browser workspace, presenter, Chrome single-use permit", "status": "FINISHED", "paths": ["backend/spark_personal_chrome.py", "backend/spark_personal_presenter.py"], "evidence": "12 personal Chrome tabs verified + replay denied; PR #55 remote reconciliation pending"},
+    {"id": "D01", "name": "Hermes Agent integration", "status": "PARTIAL", "paths": ["backend/spark_hermes_autonomy.py"], "evidence": "MCP/ACP handshakes PASS; full live voice-to-Hermes final receipt propagation remains open"},
+    {"id": "D02", "name": "OmniRoute local router", "status": "HOLD", "paths": ["C:\\Users\\shyam\\.omniroute"], "evidence": "Directory exists with storage.sqlite but missing .env; superseded for now by direct Groq free tier + Ollama failover"},
+    {"id": "OJ01-OJ16", "name": "OpenJarvis 16 capability families", "status": "PARTIAL", "paths": ["backend/spark_workbench.py", "backend/spark_trace_learning.py", "backend/spark_model_governance.py"], "evidence": "All 16 implemented and tested in regression; OJ07/OJ12/OJ15/OJ16 advanced via CA12B-E; external account connectors (WhatsApp/Slack/Fireflies) remain partial/hold"},
+    {"id": "MB01-MB21", "name": "Android mobile & cross-device parity", "status": "PARTIAL", "paths": ["android/"], "evidence": "ADB not on PATH; physical OnePlus 10 Pro USB/LAN live acceptance pending device connection"},
+    {"id": "SP-R01", "name": "Local SPARK-2 to GitHub vyndivybes/spark reconciliation", "status": "PENDING", "paths": [".git/config"], "evidence": "Root cause found: origin points to E:\\SPARK-Reinstall-2026-11-25\\SPARK-2.bundle instead of https://github.com/vyndivybes/spark.git"}
+  ]
+}

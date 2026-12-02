@@ -312,11 +312,38 @@ class TemporalGraph:
         no-op that shadows the working ops implementation, so the fulltext
         indices its own search path requires are never created. Create them here,
         one statement at a time so an already-present index is tolerated."""
-        for statement in statements:
-            try:
+        import re
+        existing = set()
+        statements = list(statements)
+        pattern = re.compile(
+            r"^\s*CALL\s+CREATE_FTS_INDEX\s*\(\s*'([^']+)'\s*,\s*'([^']+)'",
+            re.I
+        )
+        try:
+            if any(pattern.match(s) for s in statements):
+                records, _, _ = await driver.execute_query(
+                    "CALL SHOW_INDEXES() RETURN *;"
+                )
+                for record in records:
+                    fields = {
+                        str(k).lower().replace('_', ' '): v
+                        for k, v in record.items()
+                    }
+                    if 'table name' not in fields or 'index name' not in fields:
+                        raise ValueError("Unexpected index catalog")
+                    existing.add((fields['table name'], fields['index name']))
+            for statement in statements:
+                match = pattern.match(statement)
+                identity = match.groups() if match else None
+                if identity is not None and identity in existing:
+                    continue
                 await driver.execute_query(statement)
-            except Exception:
-                pass
+                if identity is not None:
+                    existing.add(identity)
+        except Exception as error:
+            raise GraphitiUnavailable(
+                f'Graphiti index initialization failed ({type(error).__name__}).'
+            ) from None
 
     async def _await(self, coroutine):
         """Translate any graphiti/driver/HTTP failure into one plain sentence.
@@ -472,14 +499,38 @@ class TemporalGraph:
         wanted = entity.strip()
         results = await self._await(graphiti.search_(query=wanted, config=NODE_HYBRID_SEARCH_RRF,
                                                      group_ids=[project], search_filter=SearchFilters()))
-        lowered = wanted.lower()
-        matches = [node for node in results.nodes if lowered in (getattr(node, 'name', '') or '').lower()]
-        matches = (matches or list(results.nodes))[:3]
+        import re
+        def normalized(value):
+            return re.sub(r'[\s_-]+', '', str(value).casefold())
+        lowered = wanted.casefold()
+        matches = [
+            node for node in results.nodes
+            if (getattr(node, 'name', '') or '').casefold() == lowered
+        ]
+        if not matches:
+            matches = [
+                node for node in results.nodes
+                if normalized(getattr(node, 'name', '') or '') == normalized(wanted)
+            ]
+        if not matches:
+            matches = [
+                node for node in results.nodes
+                if lowered in (getattr(node, 'name', '') or '').casefold()
+            ]
+        matches = matches[:3]
         endpoints = {getattr(node, 'uuid', None) for node in matches} - {None}
         # The node recipe returns nodes only, so an entity resolved by name would
         # otherwise report an empty history. Both endpoints are tested because the
         # Kuzu edge match graphiti generates is source-directional.
-        edges = await self._await(EntityEdge.get_by_group_ids(self._driver, [project], limit=MAX_GROUP_EDGES))
+        from graphiti_core.errors import GroupsEdgesNotFoundError
+        async def read_edges():
+            try:
+                return await EntityEdge.get_by_group_ids(
+                    self._driver, [project], limit=MAX_GROUP_EDGES
+                )
+            except GroupsEdgesNotFoundError:
+                return []
+        edges = await self._await(read_edges()) if endpoints else []
         facts = [_fact(edge) for edge in edges
                  if {getattr(edge, 'source_node_uuid', None), getattr(edge, 'target_node_uuid', None)} & endpoints]
         facts.sort(key=lambda item: (item['invalid_at'] is not None, item['valid_at'] or ''))

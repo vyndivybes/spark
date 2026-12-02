@@ -1,4 +1,4 @@
-"""One bounded OpenRouter free-router request; never a paid fallback."""
+"""Bounded REA blueprint inference through a local Gateway or OpenRouter."""
 import json
 import os
 from decimal import Decimal, InvalidOperation
@@ -9,6 +9,7 @@ from spark_rea_blueprint import BlueprintError, SCHEMA_PROMPT, validate_blueprin
 MODEL='openrouter/free'
 MODELS_URL='https://openrouter.ai/api/v1/models'
 CHAT_URL='https://openrouter.ai/api/v1/chat/completions'
+OPENCLAW_MODEL='openclaw/spark-rea'
 
 class FreeInferenceError(ValueError):pass
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -26,7 +27,7 @@ def request_json(url,body=None,key=None):
             if len(raw)>8_000_000:raise FreeInferenceError('Provider response exceeds its bound.')
             return json.loads(raw)
     except (urllib.error.URLError,OSError,ValueError):
-        raise FreeInferenceError('Free route unavailable, rate limited, or invalid. No retry or paid fallback was attempted.') from None
+        raise FreeInferenceError('Inference gateway unavailable, rate limited, or invalid. No retry was attempted.') from None
 
 def qualify_catalog(catalog):
     entries=catalog.get('data') if isinstance(catalog,dict) else None
@@ -46,26 +47,42 @@ class FreeBlueprintGenerator:
         self.key=key
     def status(self):
         return {'model':MODEL,'key_configured':bool(self.key or os.environ.get('OPENROUTER_API_KEY')),
+                'openclaw_configured':bool(os.environ.get('SPARK_REA_OPENCLAW_TOKEN')),
                 'policy':'catalog-verified zero pricing; one request; no retries or paid fallback',
                 'live_qualification':'checked only when generation is explicitly requested'}
     def generate(self,report,goal,consent):
-        if consent is not True:raise FreeInferenceError('Approve sharing the displayed sanitized report excerpt and goal with the free model first.')
+        if consent is not True:raise FreeInferenceError('Approve sharing the sanitized report excerpt and goal with the configured inference provider first.')
         if not isinstance(goal,str) or not 10<=len(goal.strip())<=1200:raise FreeInferenceError('Describe the original app in 10-1200 characters.')
-        key=self.key or os.environ.get('OPENROUTER_API_KEY')
-        if not key:raise FreeInferenceError('OPENROUTER_API_KEY is not configured. Supply a blueprint directly or configure the existing free router; no inference was sent.')
-        qualification=qualify_catalog(self.transport(MODELS_URL))
+        openclaw_token=os.environ.get('SPARK_REA_OPENCLAW_TOKEN')
+        if openclaw_token:
+            port=os.environ.get('SPARK_REA_OPENCLAW_PORT','18789')
+            if not port.isascii() or not port.isdecimal() or len(port)>5 or not 1<=int(port)<=65535:
+                raise FreeInferenceError('SPARK_REA_OPENCLAW_PORT must be a TCP port between 1 and 65535.')
+            url=f'http://127.0.0.1:{int(port)}/v1/chat/completions'
+            model=OPENCLAW_MODEL
+            key=openclaw_token
+            qualification={'model':model,'provider':'OpenClaw','pricing':'set by the configured agent model'}
+        else:
+            key=self.key or os.environ.get('OPENROUTER_API_KEY')
+            if not key:raise FreeInferenceError('Configure OpenClaw or the OpenRouter free route, or supply a blueprint directly.')
+            qualification=qualify_catalog(self.transport(MODELS_URL))
+            url=CHAT_URL
+            model=MODEL
         evidence='\n'.join(section['title']+'\n'+section['text'] for section in report['sections'])[:6000]
-        body={'model':MODEL,'stream':False,'temperature':0,'max_tokens':3500,
-              'response_format':{'type':'json_object'},'messages':[{'role':'system','content':SCHEMA_PROMPT},
+        body={'model':model,'stream':False,'temperature':0,'max_tokens':3500,
+              'messages':[{'role':'system','content':SCHEMA_PROMPT},
               {'role':'user','content':json.dumps({'goal':goal.strip(),'untrusted_report_excerpt':evidence})}]}
-        result=self.transport(CHAT_URL,body=body,key=key)
+        if not openclaw_token:
+            body['response_format']={'type':'json_object'}
+        result=self.transport(url,body=body,key=key)
         try:
             choice=result['choices'][0]
-            if choice.get('finish_reason')!='stop':raise FreeInferenceError('Free model did not finish; no blueprint saved.')
+            if choice.get('finish_reason')!='stop':raise FreeInferenceError('The model did not finish; no blueprint saved.')
             usage=result.get('usage') or {}
-            if 'cost' in usage and Decimal(str(usage['cost']))!=0:raise FreeInferenceError('Provider reported a nonzero cost; response refused.')
+            if not openclaw_token and 'cost' in usage and Decimal(str(usage['cost']))!=0:raise FreeInferenceError('Provider reported a nonzero cost; response refused.')
             blueprint=validate_blueprint(json.loads(choice['message']['content']))
         except (KeyError,IndexError,TypeError,ValueError,InvalidOperation) as error:
             if isinstance(error,FreeInferenceError):raise
-            raise FreeInferenceError('The free model returned an invalid blueprint. No app was built.') from None
-        return {'blueprint':blueprint,'qualification':qualification,'returned_model':str(result.get('model','unknown'))[:160],'inference':'OpenRouter free router; one explicit request'}
+            raise FreeInferenceError('The model returned an invalid blueprint. No app was built.') from None
+        inference='OpenClaw; one explicit request' if openclaw_token else 'OpenRouter free router; one explicit request'
+        return {'blueprint':blueprint,'qualification':qualification,'returned_model':str(result.get('model','unknown'))[:160],'inference':inference}

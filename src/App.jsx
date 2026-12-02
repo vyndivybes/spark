@@ -8,6 +8,7 @@ import TopAudioBar from './components/TopAudioBar';
 const CadWindow = deferredPanel(() => import('./components/CadWindow'));
 const BrowserWindow = deferredPanel(() => import('./components/BrowserWindow'));
 import ChatModule from './components/ChatModule';
+import LivePeopleRecognition from './components/LivePeopleRecognition';
 import ToolsModule from './components/ToolsModule';
 import {BrowserEchoAudio} from './audio/BrowserEchoAudio.mjs';
 import {useStartupBriefing} from './audio/useStartupBriefing.mjs';
@@ -25,6 +26,7 @@ const HealthConnectPanel = deferredPanel(() => import('./components/HealthConnec
 const ReaAuditPanel = deferredPanel(() => import('./components/ReaAuditPanel'));
 const FocusPanel = deferredPanel(() => import('./components/FocusPanel'));
 const SparkRecordsPanel = deferredPanel(() => import('./components/SparkRecordsPanel'));
+const CockpitNodes = deferredPanel(() => import('./components/CockpitNodes'));
 const CommandCenter = deferredPanel(() => import('./components/CommandCenter'));
 import EvolutionActivity from './components/EvolutionActivity';
 import './command-center.css';
@@ -43,10 +45,12 @@ function deferredPanel(load) {
 
 const ipcRenderer = getIpcRenderer();
 const loadLocalRecords=()=>ipcRenderer ? ipcRenderer.invoke('spark:local-records') : Promise.resolve([]);
+const loadCockpitNodes=request=>ipcRenderer ? ipcRenderer.invoke('spark:cockpit-nodes',request) : Promise.reject(Error('Open the Spark desktop app.'));
 ipcRenderer?.invoke('spark:workspace-token').then(token=>{socket.workspaceToken=token;}).catch(()=>{});
 
 function App() {
     const [showSparkData,setShowSparkData]=useState(false);
+    const [showCockpitNodes,setShowCockpitNodes]=useState(false);
     const [status, setStatus] = useState('Disconnected');
     const [liveState, setLiveState] = useState({state:'disconnected',message:'Waiting for SPARK Core...'});
     const [socketConnected, setSocketConnected] = useState(socket.connected); // Track socket connection reactively
@@ -126,9 +130,14 @@ function App() {
     useEffect(() => {
         if (!isAuthenticated || isLockScreenVisible) {setBrainGraph(null);return undefined;}
         let disposed=false;
-        const refresh=()=>ipcRenderer.invoke('spark:brain-display').then(graph=>{
-            if(!disposed){setBrainGraph(previous=>previous?.modifiedAt===graph.modifiedAt?previous:graph);setBrainError('');}
-        }).catch(()=>{if(!disposed){setBrainGraph(null);setBrainError('Neural Atlas unavailable');}});
+        let knownGraph;
+        const refresh=()=>ipcRenderer?.invoke('spark:brain-display',knownGraph).then(graph=>{
+            if(!disposed&&graph){
+                knownGraph=graph.full?graph.modifiedAt:undefined;
+                setBrainGraph(previous=>previous?.modifiedAt===graph.modifiedAt?previous:graph);
+                setBrainError('');
+            }
+        }).catch(()=>{if(!disposed){knownGraph=undefined;setBrainGraph(null);setBrainError('Neural Atlas unavailable');}});
         refresh();
         const timer=setInterval(refresh,30000);
         return ()=>{disposed=true;clearInterval(timer);};
@@ -194,6 +203,7 @@ function App() {
 
     // Video Refs
     const videoRef = useRef(null);
+    const peopleMicRef = useRef(null);
     const canvasRef = useRef(null);
     const transmissionCanvasRef = useRef(null); // Dedicated canvas for resizing payload
     const videoIntervalRef = useRef(null);
@@ -354,6 +364,14 @@ function App() {
     const audioBridgeRef = useRef(null);
     const windowsSpeechRef = useRef(null);
     const userMutedRef = useRef(false);
+    useEffect(() => {
+        const allowLocalCapture = event => {
+            event.detail.allowed = isMuted && !cameraShareRef.current &&
+                !['connected','connecting','reconnecting','starting'].includes(liveStateRef.current);
+        };
+        window.addEventListener('spark:people-capture-check', allowLocalCapture);
+        return () => window.removeEventListener('spark:people-capture-check', allowLocalCapture);
+    }, [isMuted]);
 
     // Auto-Connect Model on Start (Only after Auth and devices loaded)
     useEffect(() => {
@@ -448,6 +466,7 @@ function App() {
                 if (audioTransportRef.current === 'browser_aec' && !audioBridgeRef.current) {
                     const bridge = new BrowserEchoAudio({
                         socket,
+                        onMicPcm: pcm => peopleMicRef.current?.(pcm),
                         onCaptureState: ({available}) => {
                             const muted = userMutedRef.current || !available;
                             bridge.setMuted(muted);
@@ -1856,6 +1875,8 @@ function App() {
                 </div>
 
                 <div className="cockpit-navigation" style={{WebkitAppRegion:'no-drag'}}>
+                    {isAuthenticated&&!isLockScreenVisible&&<button type="button" className="spark-launch-button"
+                        onClick={()=>setShowCockpitNodes(true)}><Search size={14}/>Brain Nodes</button>}
                     <details className="cockpit-launcher"><summary>Tools <span>⌄</span></summary>
                 <nav onClick={event=>{if(event.target.closest('button')) event.currentTarget.closest('details').open=false;}} aria-label="Spark navigation" className="spark-nav-actions flex items-center gap-1.5 pr-2" style={{ WebkitAppRegion: 'no-drag' }}>
                     <button
@@ -1998,6 +2019,8 @@ function App() {
             )}
 
             {showSparkData&&<SparkRecordsPanel onClose={()=>setShowSparkData(false)} loadRecords={loadLocalRecords}/>}
+            {showCockpitNodes&&isAuthenticated&&!isLockScreenVisible&&createPortal(
+                <CockpitNodes load={loadCockpitNodes} onClose={()=>setShowCockpitNodes(false)}/>, document.body)}
             {showExperiences && createPortal(
                 <section id="spark-experience-panel" className="spark-experience-panel" role="region" aria-label="SPARK experiences" style={{WebkitAppRegion:'no-drag'}}>
                     <div className="spark-panel-heading">
@@ -2017,6 +2040,30 @@ function App() {
                             <strong>SPARK CORE</strong><small>SPARK voice · CAD · browser · Kasa · printers · face lock</small>
                             <em>ACTIVATE CORE →</em>
                         </button>
+                    </div>
+                    <div className="spark-experience-cards">
+                        {[
+                            {label:'VAOS', request:{action:'open'}},
+                            {label:'VYNDI OS', request:{action:'open-portal', portal:'vyndi-os'}},
+                            {label:'VEDM', request:{action:'open-portal', portal:'vedm'}},
+                        ].map(({label, request}) => (
+                            <button key={label} type="button" className="spark-experience-card spark-core"
+                                onClick={async () => {
+                                    if (!ipcRenderer) {
+                                        setExperienceMessage('Open the SPARK desktop app to use the portal.');
+                                        return;
+                                    }
+                                    setExperienceMessage(`Opening ${label}…`);
+                                    try {
+                                        await ipcRenderer.invoke('spark:jarvis', request);
+                                        setExperienceMessage(`${label} opened in a separate SPARK window.`);
+                                    } catch {
+                                        setExperienceMessage(`Could not open ${label}. Check the connection and try again.`);
+                                    }
+                                }}>
+                                <strong>{label}</strong><em>OPEN PORTAL</em>
+                            </button>
+                        ))}
                     </div>
                     <p role="status" className="spark-exp-status">{experienceMessage}</p>
                 </section>,document.body
@@ -2052,6 +2099,7 @@ function App() {
                     <div className="relative z-20">
                         <Visualizer
                             active={!showWorkspace}
+                            interactive={!isModularMode}
                             graph={brainGraph}
                             graphError={brainError}
                             getSpectrum={() => {
@@ -2225,6 +2273,10 @@ function App() {
                 )}
 
 
+                {isAuthenticated && !isLockScreenVisible && socketConnected && liveState.state === 'connected' &&
+                    <LivePeopleRecognition key={currentProject} socket={socket} project={currentProject}
+                        videoRef={videoRef} cameraActive={isVideoOn} micRef={peopleMicRef}
+                        micActive={!isMuted} browserAudio={audioTransport === 'browser_aec'}/>}
                 {/* Chat Module */}
                 <ChatModule
                     onOpenSource={(url) => ipcRenderer.invoke('spark:open-grounding-source', url)

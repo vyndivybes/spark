@@ -129,7 +129,8 @@ class LocalBrowserIntegration(unittest.IsolatedAsyncioTestCase):
         async def fixture(request):
             return web.Response(text='''<h1>SPARK fixture</h1>
                 <input style="position:absolute;left:20px;top:100px;width:300px;height:40px"
-                oninput="fetch('/typed?value='+encodeURIComponent(this.value))">''', content_type='text/html')
+                oninput="fetch('/typed?value='+encodeURIComponent(this.value))">
+                <div style="height:1800px"></div><h2>End of browser fixture</h2>''', content_type='text/html')
         async def record_typed(request):
             typed.append(request.query.get('value'))
             return web.Response(text='ok')
@@ -145,7 +146,14 @@ class LocalBrowserIntegration(unittest.IsolatedAsyncioTestCase):
         await site.start()
         port = site._server.sockets[0].getsockname()[1]
         client = socketio.AsyncClient()
-        frames, statuses = [], []
+        frames, statuses, inspections, scrolls = [], [], [], []
+        def record_inspection(data):
+            result = data['result']
+            if result.get('action') == 'scroll':
+                scrolls.append(result)
+            else:
+                inspections.append(result)
+        client.on('web_browser_inspection', record_inspection)
         client.on('web_browser_frame', lambda data: frames.append(data))
         client.on('web_browser_status', lambda data: statuses.append(data))
         try:
@@ -157,6 +165,59 @@ class LocalBrowserIntegration(unittest.IsolatedAsyncioTestCase):
             await client.emit('web_browser_command', {'session_id': 'real', 'text': f'http://127.0.0.1:{port}/fixture'})
             await until(lambda: any('/fixture' in frame['url'] for frame in frames))
             self.assertFalse(any(status['state'] == 'error' for status in statuses), statuses)
+            await client.emit('web_browser_command', {'session_id': 'real', 'action': 'inspect'})
+            await until(lambda: len(inspections) == 1)
+            self.assertEqual(inspections[0]['scroll'], 0)
+            self.assertNotIn('End of browser fixture', inspections[0]['visibleText'])
+            await client.emit('web_browser_command', {
+                'session_id': 'real', 'action': 'scroll', 'direction': 'bottom'})
+            await client.emit('web_browser_command', {'session_id': 'real', 'action': 'inspect'})
+            await until(lambda: len(inspections) == 2)
+            self.assertEqual(inspections[1]['scroll'], 100)
+            self.assertIn('End of browser fixture', inspections[1]['visibleText'])
+            await client.emit('web_browser_command', {
+                'session_id': 'real', 'action': 'scroll', 'direction': 'top'})
+            await client.emit('web_browser_command', {'session_id': 'real', 'action': 'inspect'})
+            await until(lambda: len(inspections) == 3)
+            self.assertEqual(inspections[2]['scroll'], 0)
+            await client.emit('web_browser_command', {
+                'session_id': 'real', 'action': 'scroll', 'direction': 'to_heading',
+                'target': 'End of browser fixture'})
+            await until(lambda: len(scrolls) >= 3)
+            self.assertTrue(scrolls[-1]['found'])
+            self.assertEqual(scrolls[-1]['targetText'], 'End of browser fixture')
+            self.assertEqual(scrolls[-1]['tag'], 'h2')
+            from tempfile import TemporaryDirectory
+            from spark_investigator import (
+                ApprovedFileDrafter, CognitiveTaskTracker, ProjectMemoryStore,
+                build_investigation_report,
+            )
+            with TemporaryDirectory() as directory:
+                root = Path(directory)
+                data = root / 'state'
+                output = root / 'approved'
+                tracker = CognitiveTaskTracker(data)
+                task = tracker.start_task('fixture', goal='Investigate a heading below the fold')
+                source = f'http://127.0.0.1:{port}/fixture'
+                summary = f"Heading '{scrolls[-1]['targetText']}' was absent at the top and found after scrolling."
+                task = tracker.add_evidence('fixture', task['task_id'], kind='browser', summary=summary, source=source)
+                report = build_investigation_report(
+                    problem='Diagnostics heading starts below the fold',
+                    reproduction_status='Reproduced in local Chromium',
+                    observed_evidence=task['evidence'],
+                    hypotheses=[{'cause': 'A fixed-height spacer pushes the heading down'}],
+                    proposed_fix='Provide a link to the diagnostics heading.',
+                    verification_steps=['Open the fixture and follow the link.'],
+                )
+                drafter = ApprovedFileDrafter([output])
+                draft = drafter.create_draft(output / 'investigation.md', report['markdown'])
+                saved = drafter.approve_and_save(draft['draft_id'], approved=True)
+                self.assertIn(summary, Path(saved['final_path']).read_text(encoding='utf-8'))
+                ProjectMemoryStore(data).remember(
+                    'fixture', kind='open_issue', title='Heading below the fold',
+                    content=summary, source=saved['final_path'],
+                )
+                self.assertEqual(ProjectMemoryStore(data).list_entries('fixture')[0]['source'], saved['final_path'])
             await client.disconnect()
             await until(lambda: not sessions.sessions)
             if os.environ.get('SPARK_TEST_BROWSER_UI') == '1':

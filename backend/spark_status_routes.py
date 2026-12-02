@@ -1,9 +1,10 @@
 """Modular status and diagnostics helpers/routes for SPARK server."""
 
+import asyncio
 import os
 import platform
 import sys
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Header
 from fastapi.responses import JSONResponse
 
 
@@ -48,7 +49,7 @@ def telegram_status_payload(worker):
     return payload
 
 
-def create_health_router(status_provider):
+def create_health_router(status_provider, *, inference_journal=None, governance_store=None):
     """Create a read-only FastAPI router exposing /health/details and /providers/health."""
     router = APIRouter()
 
@@ -77,6 +78,10 @@ def create_health_router(status_provider):
             asyncio.to_thread(ollama.health),
             asyncio.to_thread(deepseek_harness_status),
         )
+        if inference_journal is not None:
+            from spark_inference_receipts import model_monitor
+            observations = await asyncio.to_thread(model_monitor, inference_journal, ollama_health)
+            ollama_health = {**ollama_health, "observed_models": observations}
         return {
             "gemini_configured": bool(base.get("gemini_configured")),
             "groq_configured": bool(base.get("groq_configured")),
@@ -153,16 +158,59 @@ def create_health_router(status_provider):
         return GLOBAL_TELEMETRY.summary()
 
     @router.post("/v1/chat/completions")
-    async def openai_compat_chat(payload: dict = Body(default={})):
-        from spark_inference_chain import FailoverRouter, OllamaEngine, OpenRouterEngine
+    async def openai_compat_chat(
+        payload: dict = Body(default={}),
+        idempotency_key: str | None = Header(default=None),
+    ):
+        from spark_inference_chain import FailoverRouter, OllamaEngine, OpenAICodexEngine, OpenRouterEngine
         from spark_resource_telemetry import GLOBAL_TELEMETRY
 
         messages = (payload or {}).get("messages") or []
         if not isinstance(messages, list) or not messages:
             return JSONResponse({"error": {"message": "messages must be a non-empty list."}}, status_code=400)
         requested_model = (payload or {}).get("model")
-        router_chain = FailoverRouter([OllamaEngine(), OpenRouterEngine()])
-        result = router_chain.generate(messages, model=requested_model)
+        selected_by = "caller_explicit" if requested_model and requested_model != "auto" else "policy_always_local"
+        candidate_key = None
+        bound_revision = None
+        ollama_engine = OllamaEngine()
+        engines = [ollama_engine, OpenRouterEngine()]
+        if (not requested_model or requested_model == "auto") and governance_store is not None:
+            ollama_health = await asyncio.to_thread(ollama_engine.health)
+            binding = await asyncio.to_thread(
+                governance_store.active_binding, "chat_completion", health=ollama_health
+            )
+            if binding is None:
+                raw_binding = await asyncio.to_thread(governance_store.active_binding, "chat_completion")
+                groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+                if raw_binding is not None and groq_key and len(str(raw_binding.get("revision") or "")) != 64:
+                    groq_engine = OpenAICodexEngine(
+                        api_key=groq_key,
+                        base_url=os.environ.get("SPARK_GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+                        default_model=raw_binding["model"],
+                    )
+                    engines = [groq_engine, ollama_engine, OpenRouterEngine()]
+                    requested_model = raw_binding["model"]
+                    selected_by = "governed_binding"
+                    candidate_key = raw_binding["key"]
+                    bound_revision = raw_binding["revision"]
+            else:
+                requested_model = binding["model"]
+                selected_by = "governed_binding"
+                candidate_key = binding["key"]
+                bound_revision = binding["revision"]
+        gen_kwargs = {}
+        if (payload or {}).get("response_format") is not None:
+            gen_kwargs["response_format"] = payload["response_format"]
+        if (payload or {}).get("temperature") is not None:
+            gen_kwargs["options"] = {"temperature": float(payload["temperature"])}
+        router_chain = FailoverRouter(engines)
+        result = await asyncio.to_thread(router_chain.generate, messages, model=requested_model, **gen_kwargs)
+        if inference_journal is not None:
+            from spark_inference_receipts import record_local_completion
+            await asyncio.to_thread(
+                record_local_completion, inference_journal, result,
+                request_id=idempotency_key, messages=messages, requested_model=requested_model,
+            )
         prompt_chars = sum(len(str(m.get("content", ""))) for m in messages if isinstance(m, dict))
         if not result.get("ok"):
             GLOBAL_TELEMETRY.record("none", str(requested_model or "auto"), 0.0, prompt_chars, 0, 0.0, ok=False)
@@ -181,7 +229,14 @@ def create_health_router(status_provider):
             "object": "chat.completion",
             "model": result.get("model"),
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
-            "spark_meta": {"engine": result.get("engine"), "latency_ms": result.get("latency_ms"), "fallback_used": result.get("fallback_used")},
+            "spark_meta": {
+                "engine": result.get("engine"),
+                "latency_ms": result.get("latency_ms"),
+                "fallback_used": result.get("fallback_used"),
+                "selected_by": selected_by,
+                "candidate_key": candidate_key,
+                "bound_revision": bound_revision,
+            },
         }
 
     return router

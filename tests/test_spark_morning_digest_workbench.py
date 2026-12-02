@@ -6,6 +6,7 @@ SparkWorkspace and IntegrationSync storage; no network or OAuth involved.
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
@@ -21,6 +22,15 @@ class DigestWorkbenchWiringTests(unittest.IsolatedAsyncioTestCase):
         self.workbench = Workbench(self.workspace)
         self.project = "general"
         self.addAsyncCleanup(self._close)
+
+        # Isolate the actual digest synchronization registry.
+        self.integration_registry = self.enterContext(
+            patch.object(
+                self.workbench.digest.sync.integrations,
+                "list",
+                return_value=[]
+            )
+        )
 
     async def _close(self):
         await self.workbench.integrations.close()
@@ -52,6 +62,42 @@ class DigestWorkbenchWiringTests(unittest.IsolatedAsyncioTestCase):
         history = await self.action("digest_history", limit=5)
         self.assertEqual(history["count"], 1)
         self.assertEqual(history["runs"][0]["status"], "failed")
+
+
+    async def test_digest_source_registration_states(self):
+        self.integration_registry.return_value = [
+            {
+                "name": "gmail",
+                "configured": True,
+                "read_tools": ["google_daily_briefing"]
+            },
+            {
+                "name": "google-calendar",
+                "configured": False,
+                "read_tools": ["google_daily_briefing"]
+            },
+            {
+                "name": "google-drive",
+                "configured": True,
+                "read_tools": []
+            }
+        ]
+
+        result = await self.action("digest_run")
+        sources = result["sources"]
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(sources["gmail"]["state"], "waiting")
+        self.assertIsNone(sources["gmail"]["last_success"])
+        self.assertTrue(sources["gmail"]["stale"])
+        self.assertEqual(
+            sources["google-calendar"]["state"],
+            "not_configured"
+        )
+        self.assertEqual(
+            sources["google-drive"]["state"],
+            "upgrade_required"
+        )
 
     async def test_digest_ack_rejected_until_a_digest_completed(self):
         await self.action("digest_run")

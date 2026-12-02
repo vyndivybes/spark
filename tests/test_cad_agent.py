@@ -8,17 +8,23 @@ import os
 from cad_agent import CadAgent
 
 
+@pytest.fixture
+def offline_cad_key(monkeypatch):
+    # These constructor checks never call the provider.
+    monkeypatch.setenv("GEMINI_API_KEY", "offline-constructor-test-key")
+
+
 class TestCadAgentInit:
     """Test CadAgent initialization."""
     
-    def test_agent_creation(self):
+    def test_agent_creation(self, offline_cad_key):
         """Test CadAgent can be created."""
         agent = CadAgent()
         assert agent is not None
         assert hasattr(agent, 'client')
         print("CadAgent initialized successfully")
     
-    def test_agent_with_callbacks(self):
+    def test_agent_with_callbacks(self, offline_cad_key):
         """Test CadAgent with thought/status callbacks."""
         thoughts = []
         statuses = []
@@ -113,11 +119,11 @@ class TestCadIteration:
 class TestCadSystemPrompt:
     """Test CAD agent system prompt configuration."""
     
-    def test_system_prompt_exists(self):
+    def test_system_prompt_exists(self, offline_cad_key):
         """Test that system prompt is defined."""
         agent = CadAgent()
         # The agent should have a system prompt for Gemini
-        assert hasattr(agent, 'system_prompt') or hasattr(agent, 'client')
+        assert "build123d" in agent.system_instruction
 
 
 class TestBuild123dImport:

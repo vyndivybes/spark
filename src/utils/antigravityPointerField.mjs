@@ -89,14 +89,14 @@ export function stepAntigravityField(field, cursor, dt = 0.016, t = 0, options =
     const ringWidth2 = minDim * 0.02;
     const ringDisplacement = 0.34;
 
-    const targetRingX = cursor && cursor.active ? cursor.x : field.width * 0.5 + Math.cos(t * 0.35) * field.width * 0.12;
-    const targetRingY = cursor && cursor.active ? cursor.y : field.height * 0.48 + Math.sin(t * 0.45) * field.height * 0.1;
+    const targetRingX = cursor && cursor.active ? cursor.x : field.width * 0.5 + Math.cos(t * 0.09) * field.width * 0.12;
+    const targetRingY = cursor && cursor.active ? cursor.y : field.height * 0.48 + Math.sin(t * 0.12) * field.height * 0.1;
 
-    const lerp = 1 - Math.pow(0.0015, Math.min(dt, 0.05));
+    const lerp = 1 - Math.exp(-2.2 * Math.min(dt, 0.05));
     field.ringX += (targetRingX - field.ringX) * lerp;
     field.ringY += (targetRingY - field.ringY) * lerp;
 
-    const time = t * 0.5;
+    const time = t * 0.14;
     for (const p of field.particles) {
         const dx = p.homeX - field.ringX;
         const dy = p.homeY - field.ringY;
@@ -134,9 +134,9 @@ export function stepAntigravityField(field, cursor, dt = 0.016, t = 0, options =
 
         p.vx = nextX - p.x;
         p.vy = nextY - p.y;
-        p.x += p.vx * 0.28;
-        p.y += p.vy * 0.28;
-        p.scale += (targetScale - p.scale) * 0.22;
+        p.x += p.vx * lerp;
+        p.y += p.vy * lerp;
+        p.scale += (targetScale - p.scale) * lerp;
         p.angle = Math.atan2(field.ringY - p.y, field.ringX - p.x);
     }
 }
@@ -146,8 +146,8 @@ export function drawAntigravityField(ctx, field, cursor) {
 
     for (const p of field.particles) {
         const s = Math.max(0.18, p.scale);
-        const len = 3.2 + s * 5.2;
-        const thick = 1.2 + Math.min(2.2, s * 0.9);
+        const len = 2.4 + s * 2.2;
+        const thick = 0.35 + Math.min(0.2, s * 0.08);
         const r = thick * 0.5;
 
         const blend = (Math.sin(p.nx * 3.1 + p.ny * 2.4 + p.seed * 3.0) + 1) * 0.5;
@@ -155,7 +155,7 @@ export function drawAntigravityField(ctx, field, cursor) {
             ? mixColor(COLORS[0], COLORS[1], blend * 2)
             : mixColor(COLORS[1], COLORS[2], (blend - 0.5) * 2);
 
-        const alpha = Math.min(0.95, 0.18 + s * 0.36);
+        const alpha = Math.min(0.56, 0.16 + s * 0.22);
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.angle);

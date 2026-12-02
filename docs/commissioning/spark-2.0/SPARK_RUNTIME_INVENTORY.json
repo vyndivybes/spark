@@ -1,0 +1,24 @@
+{
+  "audit_date": "2026-12-03",
+  "runtimes": {
+    "python": {"found": true, "version": "Python 3.12.10", "venv": "C:\\Users\\shyam\\spark-2\\.venv"},
+    "node": {"found": true, "version": "v26.13.1"},
+    "npm": {"found": true, "version": "11.20.0"},
+    "git": {"found": true, "version": "git version 2.56.1.windows.1"},
+    "gh": {"found": true, "version": "gh version 2.106.0 (2026-11-25)"},
+    "ollama": {"found": true, "version": "0.40.18", "models": ["spark-fast:16k", "spark-qwen:16k", "omniroute-qwen:64k", "qwen3.5:0.8b", "qwen2.5:0.5b"]},
+    "hermes": {"found": true, "path": "C:\\Users\\shyam\\AppData\\Local\\hermes\\bin\\hermes.EXE", "note": "--version timed out after 10s"},
+    "opencode": {"found": true, "path": "C:\\Users\\shyam\\AppData\\Roaming\\npm\\opencode.CMD", "note": "--version timed out after 10s"},
+    "adb": {"found": false, "note": "Not on PATH; required for physical Android USB acceptance"},
+    "omniroute": {"found": true, "path": "C:\\Users\\shyam\\.omniroute", "note": "storage.sqlite present; .env missing"}
+  },
+  "active_production_governance_binding": {
+    "db_path": "C:\\Users\\shyam\\AppData\\Local\\SPARK\\workspace\\model-governance.sqlite3",
+    "candidate_key": "rc-16cb98989ee25be7861b7cb4a2206167",
+    "provider": "groq_free_tier",
+    "model": "openai/gpt-oss-120b",
+    "approved_by": "owner:shyam",
+    "activation_receipt": "db60f7cb788846b5a0f905a7a5d5bf83",
+    "fallback_policy": "policy_always_local"
+  }
+}

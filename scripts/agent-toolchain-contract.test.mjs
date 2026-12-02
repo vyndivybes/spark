@@ -5,17 +5,17 @@ import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const config = JSON.parse(read('opencode.json'));
 
-test('SPARK keeps its zero-cost OmniRoute model configuration', () => {
-  assert.match(config.model, /:free$/);
-  assert.match(config.small_model, /:free$/);
+test('SPARK defaults to local Ollama inference', () => {
+  assert.equal(config.model, "spark-local/spark-qwen:16k");
+  assert.equal(config.small_model, config.model);
   assert.equal(config.shell, 'powershell.exe');
 });
 
 test('Chrome DevTools remains an isolated development-only browser', () => {
-  const chrome = config.mcp['chrome-devtools'];
+  const chrome = config.mcp.servers['chrome-devtools'];
   assert.equal(chrome.type, 'local');
-  assert.equal(chrome.enabled, true);
-  assert.ok(chrome.command.includes("chrome-devtools-mcp@1.13.0"), "Chrome DevTools MCP must be pinned to its reviewed version");
+  assert.equal(chrome.disabled, undefined);
+  assert.match(chrome.command[1], /opencode-tools.*chrome-devtools-mcp\.js$/);
   assert.ok(!chrome.command.some((arg) => /@latest$/.test(arg)), "No unreviewed floating npm versions");
   for (const arg of ['--isolated', '--no-usage-statistics', '--no-performance-crux']) {
     assert.ok(chrome.command.includes(arg), arg);
@@ -24,18 +24,18 @@ test('Chrome DevTools remains an isolated development-only browser', () => {
 });
 
 test('Plannotator and Stitch are disabled unless a developer authorizes setup', () => {
-  assert.equal(config.mcp.plannotator.type, 'local');
-  assert.deepEqual(config.mcp.plannotator.command, ['plannotator', 'inbox', 'mcp']);
-  assert.equal(config.mcp.plannotator.enabled, false);
-  assert.equal(config.mcp.stitch.enabled, false);
-  assert.equal(config.mcp.stitch.url, '{env:STITCH_MCP_URL}');
+  assert.equal(config.mcp.servers.plannotator.type, 'local');
+  assert.deepEqual(config.mcp.servers.plannotator.command, ['plannotator', 'inbox', 'mcp']);
+  assert.equal(config.mcp.servers.plannotator.disabled, true);
+  assert.equal(config.mcp.servers.stitch.disabled, true);
+  assert.equal(config.mcp.servers.stitch.url, '{env:STITCH_MCP_URL}');
 });
 
 test('new MCP entry has no cloud URL, external token or auto-activation', () => {
-  const plannotator = JSON.stringify(config.mcp.plannotator);
+  const plannotator = JSON.stringify(config.mcp.servers.plannotator);
   assert.doesNotMatch(plannotator, /(?:https?:|API_KEY|SECRET|TOKEN|OPENAI)/i);
-  assert.ok(config.mcp.Neon.enabled === false);
-  assert.deepEqual(Object.entries(config.mcp).filter(([name, mcp]) => name !== 'chrome-devtools' && mcp.enabled), []);
+  assert.equal(config.mcp.servers.rea.type, 'local');
+  assert.deepEqual(Object.keys(config.mcp.servers).filter(name => !config.mcp.servers[name].disabled).sort(), ['chrome-devtools', 'rea']);
 });
 
 for (const [name, repo] of [

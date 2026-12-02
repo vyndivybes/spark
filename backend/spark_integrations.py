@@ -144,7 +144,18 @@ class Integrations:
             raise WorkbenchError('MCP circuit is open after repeated failures; wait before reconnecting.')
         if server not in self.clients:
             item = config[server]
-            self.clients[server] = ReaClient(item.get("command"), item.get("args", []), item.get("env"),url=item.get('url') if item.get('transport')=='streamable-http' else None,headers=item.get('headers'))
+            provider_env = item.get("env")
+            if server == "graphiti" and item.get("transport", "stdio") == "stdio":
+                scoped = {}
+                for key in ("GROQ_API_KEY", "GEMINI_API_KEY"):
+                    value = os.environ.get("SPARK_GRAPHITI_" + key)
+                    if value and value.strip():
+                        scoped[key] = value
+                if scoped:
+                    if len(scoped) != 2:
+                        raise WorkbenchError("Graphiti credentials incomplete.")
+                    provider_env = {**(provider_env or {}), **scoped}
+            self.clients[server] = ReaClient(item.get("command"), item.get("args", []), provider_env,url=item.get('url') if item.get('transport')=='streamable-http' else None,headers=item.get('headers'))
         try:
             started=time.monotonic()
             result=await self.clients[server].request("rea_discover" if action == "mcp_discover" else "rea_call", args)

@@ -464,7 +464,7 @@ def execute_development_command(command: str, timeout_sec: int = 120) -> Dict[st
                 raise ValueError("Select an existing Python test under tests/")
             argv = [sys.executable, "-m", "pytest", str(target), "-q", "--tb=short"]
         completed = subprocess.run(argv, cwd=str(PROJECT_ROOT), capture_output=True,
-                                   text=True, timeout=min(max(timeout_sec, 1), 180))
+                                   text=True, env=os.environ.copy(), timeout=min(max(timeout_sec, 1), 180))
         result.update(stdout=completed.stdout[-16000:], stderr=completed.stderr[-4000:], returncode=completed.returncode)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         result["error"] = str(exc)

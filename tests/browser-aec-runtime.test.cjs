@@ -89,7 +89,8 @@ test('verified AEC streams multiple speech turns continuously with no manual rea
       location:{href:'http://localhost:5173/'}};
     globalThis.AudioWorkletNode=mock.AudioWorkletNode;
     const {BrowserEchoAudio}=await import(bridgePath);
-    const bridge=new BrowserEchoAudio({socket:mock.socket});
+    const recognitionFrames=[];
+    const bridge=new BrowserEchoAudio({socket:mock.socket,onMicPcm:pcm=>recognitionFrames.push(pcm)});
     await bridge.start();
     assert.equal(bridge.ready,true);
     assert.equal(bridge.readSpectrum().bins[0],96);
@@ -97,7 +98,9 @@ test('verified AEC streams multiple speech turns continuously with no manual rea
     assert.equal(microphoneRequests,1,'Spectrum must reuse the approved microphone stream');
     const port=mockAudio.lastWorklet.port;
     const chunk=()=>port.onmessage({data:{type:'pcm',pcm:new ArrayBuffer(3200)}});
+    bridge.audioContext.currentTime=1;
     chunk(); // user speaks
+    assert.equal(recognitionFrames.length,1);
     const speaker=mock.events.get('browser_audio');
     assert.equal(typeof speaker,'function');
     speaker(new Uint8Array([0,0,0,0])); // model speaks via same audio context
@@ -105,6 +108,7 @@ test('verified AEC streams multiple speech turns continuously with no manual rea
     assert.equal(mock.emitted.filter(e=>e.name==='browser_mic_pcm').length,2);
     assert.equal(mock.playback.length,1);
     bridge.setMuted(true);chunk();
+    assert.equal(recognitionFrames.length,1,'Recognition skips speaker playback and muted input');
     assert.equal(bridge.readSpectrum(),null,'Muted input must not feed voice pulses');
     assert.equal(mock.emitted.filter(e=>e.name==='browser_mic_pcm').length,2);
     bridge.stop();

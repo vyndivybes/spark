@@ -1,37 +1,128 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "model": "spark-local/spark-qwen:16k",
+  "small_model": "spark-local/spark-qwen:16k",
   "mcp": {
-    "Neon": {
-      "enabled": false
-    },
-    "chrome-devtools": {
-      "type": "local",
-      "command": [
-        "npx",
-        "-y",
-        "chrome-devtools-mcp@1.13.0",
-        "--isolated",
-        "--no-usage-statistics",
-        "--no-performance-crux"
-      ],
-      "enabled": true
-    },
-    "stitch": {
-      "type": "remote",
-      "url": "{env:STITCH_MCP_URL}",
-      "enabled": false
-    },
-    "plannotator": {
-      "type": "local",
-      "command": [
-        "plannotator",
-        "inbox",
-        "mcp"
-      ],
-      "enabled": false
+    "servers": {
+      "rea": {
+        "type": "local",
+        "command": [
+          "node",
+          "{env:APPDATA}/npm/node_modules/rea-agents/scripts/rea.mjs",
+          "mcp"
+        ],
+        "timeout": {
+          "startup": 60000,
+          "catalog": 60000,
+          "execution": 60000
+        }
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "node",
+          "{env:LOCALAPPDATA}/SPARK/opencode-tools/node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools-mcp.js",
+          "--isolated",
+          "--no-usage-statistics",
+          "--no-performance-crux"
+        ],
+        "timeout": {
+          "startup": 60000,
+          "catalog": 60000,
+          "execution": 60000
+        }
+      },
+      "stitch": {
+        "type": "remote",
+        "url": "{env:STITCH_MCP_URL}",
+        "disabled": true
+      },
+      "plannotator": {
+        "type": "local",
+        "command": [
+          "plannotator",
+          "inbox",
+          "mcp"
+        ],
+        "disabled": true
+      }
     }
   },
+  "permissions": [
+    {
+      "action": "rea_*",
+      "effect": "deny",
+      "resource": "*"
+    },
+    {
+      "action": "rea_inspect_artifact",
+      "effect": "allow",
+      "resource": "*"
+    },
+    {
+      "action": "rea_inspect_model_artifact",
+      "effect": "allow",
+      "resource": "*"
+    },
+    {
+      "action": "rea_inspect_binary_hardening",
+      "effect": "allow",
+      "resource": "*"
+    },
+    {
+      "action": "rea_inspect_vsix_package",
+      "effect": "allow",
+      "resource": "*"
+    }
+  ],
   "shell": "powershell.exe",
-  "model": "omniroute/openrouter/liquid/lfm-2.5-2.6b:free",
-  "small_model": "omniroute/openrouter/liquid/lfm-2.5-2.6b:free"
+  "providers": {
+    "spark-local": {
+      "name": "SPARK Local Ollama",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:11435/v1"
+      },
+      "models": {
+        "spark-qwen:16k": {
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 16384,
+            "output": 2048
+          },
+          "body": {
+            "reasoning_effort": "none"
+          }
+        },
+        "spark-fast:16k": {
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 16384,
+            "output": 2048
+          }
+        }
+      }
+    }
+  },
+  "agents": {
+    "build": {
+      "system": "You are the SPARK Workbench coding assistant. Follow the project instructions and the user’s request. Inspect the relevant files before editing and keep changes within the project. Verify changes with relevant tests. Use REA for local artifact inspection and Chrome DevTools for browser checks when needed. Summarize results and verification honestly."
+    }
+  }
 }

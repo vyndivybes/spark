@@ -19,7 +19,7 @@ const {createWhatsAppWindow}=require('./whatsapp-window.cjs');
 const {createJarvisBridge}=require('./jarvis-bridge.cjs');
 const {createBusinessPortals}=require('./business-portals.cjs');
 const {collectLocalReaSummaries,formatReaInventory}=require('./rea-evidence.cjs');
-const {readBrainDisplay,readLocalRecords}=require('./brain-display.cjs');
+const {readBrainDisplay,readLocalRecords,readCockpitNodes}=require('./brain-display.cjs');
 const {createReaPreview}=require('./rea-preview.cjs');
 
 // A desktop click reuses the current application instead of starting another
@@ -266,10 +266,16 @@ app.whenReady().then(async () => {
             throw Error('Invalid preview request.');
         return reaPreview[request.action](request.project,request.id);
     });
-    ipcMain.handle('spark:brain-display', async event => {
+    ipcMain.handle('spark:brain-display', async (event, knownGraph) => {
         if(!trustedWorkspaceSender(event,mainWindow,path.join(__dirname,'../dist/index.html'),process.env.NODE_ENV!=='production'))
             throw Error('Brain display requires the SPARK cockpit.');
-        return readBrainDisplay(app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'..'),{dataRoot,python:process.env.SPARK_PYTHON||'python',vayuDataRoot:path.join(app.getPath('userData'),'vayu-workspace')});
+        return readBrainDisplay(app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'..'),{dataRoot,knownGraph,python:process.env.SPARK_PYTHON||'python',vayuDataRoot:path.join(app.getPath('userData'),'vayu-workspace')});
+    });
+    ipcMain.handle('spark:cockpit-nodes', async (event, request) => {
+        const root = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
+        if(!trustedWorkspaceSender(event, mainWindow, path.join(__dirname, '../dist/index.html'), process.env.NODE_ENV!=='production'))
+            throw Error('Node inventory requires the SPARK cockpit.');
+        return readCockpitNodes(root, {dataRoot, python: process.env.SPARK_PYTHON}, request);
     });
     ipcMain.handle('spark:local-records', async event => {
         if(!trustedWorkspaceSender(event,mainWindow,path.join(__dirname,'../dist/index.html'),process.env.NODE_ENV!=='production'))

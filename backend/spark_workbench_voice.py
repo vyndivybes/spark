@@ -4,12 +4,25 @@ import re
 
 
 def parse_workbench_command(value, now=None):
+    if isinstance(value, str):
+        execution_text = ' '.join(value.lower().strip().rstrip('.?!').split())
+        execution_kind = {'check hermes execution status': 'execution_status', 'run hermes local execution qualification': 'execution_local', 'verify hermes engineering denial': 'execution_denied'}.get(execution_text)
+        if execution_kind:
+            return {"action": "hermes_experience",
+                    "payload": {"kind": execution_kind}}
+
     if not isinstance(value, str) or len(value) > 500:
         return None
     value = re.sub(r"\s+", " ", value.strip()).rstrip(".?!")
     value = re.sub(r"^spark,?\s+", "", value, flags=re.I)
 
     utterance = re.sub(r"^(?:jarvis|spark),?\s+", "", value, flags=re.I)
+    selection = re.fullmatch(
+        r"(?:use|select|load|switch to|change to) (?:the )?(?:open ?code )?"
+        r"(balanced|fast|coding|planning) (model|agent)", utterance, re.I)
+    if selection:
+        name, kind = (part.lower() for part in selection.groups())
+        return {"action": "opencode_select", "payload": {"kind": kind, "name": name}}
     from spark_rea_voice import parse_rea_command
     rea_command = parse_rea_command(utterance)
     if rea_command:
@@ -167,7 +180,7 @@ _CAPABILITY_TABLE = [
      "proactive_summary", {}),
     (r"(?:show|check|list) (?:the )?proactive inbox",
      "proactive_inbox", {"state": "", "limit": 20}),
-    (r"(?:show|check) (?:the )?opencode status",
+    (r"(?:show|check) (?:the )?open ?code status",
      "opencode_status", {}),
     (r"research (.{2,200})",
      "research_run", None),
@@ -175,7 +188,7 @@ _CAPABILITY_TABLE = [
      "research_run", None),
     (r"(?:show|check) (?:the )?trace(?: learning)? status",
      "trace_status", {}),
-    (r"(?:show|check) (?:the )?learning status",
+    (r"(?:show|check) (?:the )?(?:learning|adaptive routing|adaptive learning) status",
      "learning_status", {}),
     (r"(?:show|check) (?:the )?spec search status",
      "spec_search_status", {}),
@@ -253,10 +266,15 @@ def capability_voice_summary(action, result):
         proposals = result.get("proposals") if isinstance(result.get("proposals"), list) else []
         extra = f" Latest: {proposals[-1].get('title')}" if proposals and isinstance(proposals[-1], dict) and proposals[-1].get("title") else ""
         return f"{len(proposals)} proactive proposals waiting in the inbox.{extra}"
+    if action == "opencode_select":
+        return f"Selected the OpenCode {result['name']} {result['kind']} for this project. It applies to your next Workbench session."
     if action == "opencode_status":
         discovery = result.get("discovery") or {}
         if discovery.get("installed"):
-            return "OpenCode is installed and ready for scoped sessions."
+            selection = result.get("selection", {})
+            model = selection.get("model", "the balanced project default")
+            agent = selection.get("agent", "build")
+            return f"OpenCode is installed. Selected model: {model}. Agent: {agent}."
         return "OpenCode is not installed on this machine; install it manually first."
     if action == "research_run":
         answer = result.get("answer") or {}
@@ -266,8 +284,21 @@ def capability_voice_summary(action, result):
     if action == "trace_status":
         return f"{len(result.get('summary') or [])} task classes summarized in the trace store."
     if action == "learning_status":
-        return (f"Learning: active policy {result.get('active_policy', 'none')}; "
+        bindings = result.get("active_bindings")
+        base = (f"Learning: active policy {result.get('active_policy', 'none')}; "
                 f"{len(result.get('candidates') or [])} candidates on record.")
+        if not isinstance(bindings, list):
+            return base + " Approved bindings not reported."
+        if not bindings:
+            return base + " No approved adaptive model binding is active."
+        details = []
+        for row in bindings:
+            if isinstance(row, dict):
+                task = row.get("task_class", "unknown task")
+                model = row.get("selected_model") or row.get("model") or "unreported model"
+                key = row.get("candidate_key") or row.get("key") or "unreported candidate"
+                details.append(f"{task}: {model}, candidate {key}")
+        return base + " Approved bindings: " + ("; ".join(details) or "invalid binding data") + "."
     if action == "spec_search_status":
         return (f"Spec search: {result.get('runs_recorded', 0)} runs recorded; "
                 f"{result.get('planner', 'planner state unknown')}.")
@@ -311,7 +342,7 @@ def capability_voice_summary(action, result):
 CAPABILITY_VOICE_ACTIONS = frozenset(action for _, action, _ in _CAPABILITY_TABLE)
 VOICE_WORKBENCH_ACTIONS = frozenset({
     "agent_snapshot", "intelligence_health", "workbench_snapshot",
-    "save_preference", "add_agenda"}) | CAPABILITY_VOICE_ACTIONS
+    "save_preference", "add_agenda", "opencode_select"}) | CAPABILITY_VOICE_ACTIONS
 
 # Read-only capability actions that stay available to the token-authorized
 # cockpit even when no paid voice provider session is running (the offline
