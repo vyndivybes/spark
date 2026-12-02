@@ -1,7 +1,19 @@
 import React,{useEffect,useRef,useState} from 'react';
 
 const button='rounded-lg border border-cyan-500/40 px-3 py-2 text-sm text-cyan-100 disabled:opacity-40';
-const time=value=>value?new Date(value*1000).toLocaleString():'Not yet';
+const time=value=>value?new Date(value*1000).toLocaleString():'Not synced yet';
+const FRIENDLY_NAMES={
+    gmail:'Gmail',
+    'google-drive':'Google Drive',
+    'google-calendar':'Google Calendar',
+    graphify:'Graphify (Code Graph)',
+    graphiti:'Graphiti (Memory)',
+    hermes:'Hermes Agent',
+    'vaos-jarvis':'VAOS Jarvis',
+    'vyndi-os':'VYNDI OS',
+    vedm:'VEDM',
+};
+const friendlyName=service=>FRIENDLY_NAMES[service]||service;
 
 export default function IntegrationSyncPanel({socket}){
     const [status,setStatus]=useState(null),[notice,setNotice]=useState('Loading synchronization status…');
@@ -45,12 +57,11 @@ export default function IntegrationSyncPanel({socket}){
                 <button className={button} onClick={()=>request('sync_status')}>Refresh status</button>
                 <button className={button} disabled={status.running} onClick={()=>request('sync_knowledge')}>Update connected knowledge</button>
             </div>
-            {status.knowledge_bridge&&<p className="text-sm text-cyan-100">{status.knowledge_bridge.error||`${status.knowledge_bridge.records} linked source records in Obsidian; ${status.knowledge_bridge.episodes_staged} episodes staged for Graphiti in project ${status.knowledge_bridge.project}. Use Services → graphiti → refresh_project_graph to extract facts.`}</p>}
-            <p className="text-xs text-slate-400">Recent items and reference data within each reader’s limits. Jarvis advisory refreshes at most every 15 minutes. Status-only sources have no data feed. This is not a full account backup.</p>
-            <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="text-slate-400"><th className="p-2">Source</th><th className="p-2">State</th><th className="p-2">Last successful pull</th><th className="p-2">Snapshot</th></tr></thead>
-                <tbody>{status.sources.map(source=><tr key={source.id} className="border-t border-white/10"><td className="p-2">{source.service}<small className="block text-slate-400">{source.tool} · {source.mode}</small></td>
-                    <td className="p-2">{source.state}{source.stale?' · stale':''}<small className="block max-w-xs text-amber-200">{source.error}</small>{source.state==='failed'&&<small className="block text-slate-400">Next retry: {time(source.next_due)}</small>}</td>
-                    <td className="p-2">{time(source.last_success)}</td><td className="p-2"><button className={button} disabled={!source.last_success} onClick={()=>request('sync_cached',{id:source.id})}>Inspect v{source.version}</button></td></tr>)}</tbody></table></div>
+            {status.knowledge_bridge&&<p className="text-sm text-cyan-100">{status.knowledge_bridge.error||`Synced ${status.knowledge_bridge.records} notes & ${status.knowledge_bridge.episodes_staged} memory items locally.`}</p>}
+            <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="text-slate-400"><th className="p-2">Service</th><th className="p-2">Status</th><th className="p-2">Last Sync</th><th className="p-2">Data</th></tr></thead>
+                <tbody>{status.sources.map(source=><tr key={source.id} className="border-t border-white/10"><td className="p-2 font-medium text-slate-100">{friendlyName(source.service)}</td>
+                    <td className="p-2"><span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${source.state==='current'?'bg-emerald-500/15 text-emerald-300':'bg-amber-500/15 text-amber-300'}`}>{source.state==='current'?'Connected':'Needs Sign-In'}</span>{source.state==='failed'&&source.error&&<small className="mt-1 block max-w-xs text-xs text-slate-400">Check sign-in or permissions</small>}</td>
+                    <td className="p-2 text-slate-300">{time(source.last_success)}</td><td className="p-2"><button className={button} disabled={!source.last_success} onClick={()=>request('sync_cached',{id:source.id})}>View</button></td></tr>)}</tbody></table></div>
         </>}
         <form className="flex gap-2" onSubmit={e=>{e.preventDefault();request('sync_search',{query});}}>
             <input aria-label="Search synchronized sources" className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 p-2" placeholder="Search pulled notes, references and recent items" value={query} maxLength={200} onChange={e=>setQuery(e.target.value)}/>
