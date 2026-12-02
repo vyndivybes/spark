@@ -1,4 +1,4 @@
-﻿import os
+import os
 from pathlib import Path
 
 
@@ -44,15 +44,49 @@ class ObsidianIntegration:
         return results
 
     def read(self, path):
-        target = (self.vault / path).resolve()
-        vres = self.vault.resolve()
-        if not target.is_relative_to(vres):
+        from pathlib import PureWindowsPath
+
+        if not isinstance(path, str) or not 1 <= len(path) <= 200:
+            raise ValueError("Invalid note path")
+
+        requested = Path(path)
+        windows = PureWindowsPath(path)
+
+        if (
+            requested.is_absolute()
+            or windows.drive
+            or windows.root
+            or ".." in windows.parts
+            or ".." in requested.parts
+        ):
             raise ValueError("forbidden")
-        if not target.exists() and not path.endswith(".md"):
-            candidate = target.with_suffix(".md")
-            if candidate.exists():
-                target = candidate
-        return target.read_text(encoding="utf-8", errors="ignore")
+
+        if requested.suffix.lower() not in ("", ".md"):
+            raise ValueError("Only Markdown notes are supported")
+
+        root = self.vault.resolve()
+
+        if not root.is_dir():
+            raise ValueError("Configured vault unavailable")
+
+        if not requested.suffix:
+            requested = requested.with_suffix(".md")
+
+        target = (root / requested).resolve()
+
+        if not target.is_relative_to(root):
+            raise ValueError("forbidden")
+
+        if not target.is_file() or target.suffix.lower() != ".md":
+            raise ValueError("Note unavailable")
+
+        with target.open("rb") as stream:
+            data = stream.read(128001)
+
+        if len(data) > 128000:
+            raise ValueError("Note exceeds the read limit")
+
+        return data.decode("utf-8", errors="replace")
 
 
 obsidian = ObsidianIntegration()

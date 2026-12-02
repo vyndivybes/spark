@@ -81,6 +81,15 @@ class SessionTests(unittest.TestCase):
         # same directory; the scope identity, not the spelling, is the feature.
         self.assertEqual(Path(self.recorded["last"]["cwd"]).resolve(),
                          self.root.resolve())
+    def test_run_uses_the_repository_model(self):
+        (self.root / "opencode.json").write_text(
+            '{"model": "spark-local/spark-qwen:16k"}', encoding="utf-8")
+        agent = OpenCodeAgent(self.root, runner=self.fake_ok)
+        prompt = "Summarize the current project."
+        agent.run(prompt)
+        self.assertEqual(self.recorded["last"]["command"][1:],
+                         ["run", "--model", "spark-local/spark-qwen:16k", prompt])
+
     def test_run_prompt_length_validated(self):
         agent = OpenCodeAgent(self.root, runner=self.fake_ok)
         with self.assertRaises(OpenCodeError):

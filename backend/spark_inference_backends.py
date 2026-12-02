@@ -18,6 +18,7 @@ a uniform engine catalog around them:
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import re
 import sqlite3
@@ -46,6 +47,7 @@ class InferenceBackends:
                  telemetry=None):
         self.root = Path(root) / "inference-backends"
         self.clock = clock
+        self._seq = itertools.count(1)
         # Measured host RAM (set by the workbench via psutil) or None when
         # unknown; optional engines stay refused until it is measured.
         self.hardware_ram_gb = hardware_ram_gb
@@ -73,7 +75,7 @@ class InferenceBackends:
             db.close()
 
     def _event(self, engine, kind, detail, latency_ms=None):
-        key = "b-" + str(int(self.clock() * 1_000_000)) + kind
+        key = f"b-{int(self.clock() * 1_000_000)}-{next(self._seq)}-{kind}"
         with self._db() as db:
             db.execute("INSERT INTO events VALUES(?,?,?,?,?,?)",
                        (key, engine, kind, detail[:400], latency_ms,

@@ -6,7 +6,7 @@ New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $logPath = Join-Path $logDirectory "desktop-launch-$PID.log"
 Start-Transcript -Path $logPath -Append | Out-Null
 try {
-    & (Join-Path $root 'start-spark.ps1') -Desktop
+    & (Join-Path $root 'start-spark.ps1') -Desktop -LiveProfile cinematic_tools
 } catch {
     Write-Output ('SPARK startup failed: ' + $_.Exception.Message)
     Add-Type -AssemblyName PresentationFramework

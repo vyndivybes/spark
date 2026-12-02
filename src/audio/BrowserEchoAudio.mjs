@@ -5,11 +5,12 @@
    No audio is recorded or saved to local files.
 */
 export class BrowserEchoAudio {
-  constructor({socket, onError = () => {}, onWarning = () => {}, onCaptureState = () => {}}) {
+  constructor({socket, onError = () => {}, onWarning = () => {}, onCaptureState = () => {}, onMicPcm = () => {}}) {
     this.socket = socket;
     this.onError = onError;
     this.onWarning = onWarning;
     this.onCaptureState = onCaptureState;
+    this.onMicPcm = onMicPcm;
     this.captureTrack = null;
     this.onCaptureChange = () => {
       if (this.ready && !this.closed) {
@@ -119,6 +120,9 @@ export class BrowserEchoAudio {
         if (!this.isCaptureAvailable() || this.muted || !this.socket.connected || data?.type !== 'pcm') return;
         if (!(data.pcm instanceof ArrayBuffer) || data.pcm.byteLength !== 3200) return;
         this.socket.emit('browser_mic_pcm', new Uint8Array(data.pcm));
+        if (!this.pendingSeconds && this.audioContext.currentTime >= this.playUntil + 0.25) {
+          this.onMicPcm(data.pcm);
+        }
       };
       // The worklet outputs silence so no raw mic is heard locally.
       this.input.connect(this.worklet);

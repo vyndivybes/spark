@@ -65,8 +65,8 @@ class PageParityTests(unittest.TestCase):
         text = CENTER.read_text(encoding="utf-8")
         blocks = re.findall(
             r"\{action:'([a-z_]+)', label:'[^']*', fields:\[([^\]]*)\]", text)
-        self.assertEqual(len(blocks), 71)
-        field_block = r"\{key:'([a-z_]+)',type:'(?:text|number|bool|json)'"
+        self.assertEqual(len(blocks), sum(len(page["actions"]) for page in self.pages.values()))
+        field_block = r"\{key:'([a-z_]+)',type:'(?:text|number|bool|json|textarea|hidden)'"
         for action, fields in blocks:
             declared = set(re.findall(field_block, fields))
             self.assertEqual(declared, ACTION_KEYS[action],

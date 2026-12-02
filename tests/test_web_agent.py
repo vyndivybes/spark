@@ -7,20 +7,35 @@ import os
 
 from web_agent import WebAgent
 
+import web_agent as _web_agent
+
+@pytest.fixture
+def offline_agent(monkeypatch):
+    client = object()
+    monkeypatch.setattr(
+        _web_agent, "API_KEY", "synthetic-test-only"
+    )
+    monkeypatch.setattr(
+        _web_agent.genai, "Client",
+        lambda **kwargs: client
+    )
+    return WebAgent()
+
+
 
 class TestWebAgentInit:
     """Test WebAgent initialization."""
     
-    def test_agent_creation(self):
+    def test_agent_creation(self, offline_agent):
         """Test WebAgent can be created."""
-        agent = WebAgent()
+        agent = offline_agent
         assert agent is not None
         assert hasattr(agent, 'client')
         print("WebAgent initialized successfully")
     
-    def test_agent_has_browser_attrs(self):
+    def test_agent_has_browser_attrs(self, offline_agent):
         """Test WebAgent has browser-related attributes."""
-        agent = WebAgent()
+        agent = offline_agent
         assert hasattr(agent, 'browser')
         assert hasattr(agent, 'page')
         assert hasattr(agent, 'context')
@@ -29,22 +44,22 @@ class TestWebAgentInit:
 class TestCoordinateDenormalization:
     """Test coordinate conversion functions."""
     
-    def test_denormalize_x(self):
+    def test_denormalize_x(self, offline_agent):
         """Test X coordinate denormalization."""
-        agent = WebAgent()
+        agent = offline_agent
         
         # Test at different normalized values
         result = agent.denormalize_x(500, 1000)  # 50% of 1000
         print(f"denormalize_x(500, 1000) = {result}")
-        assert isinstance(result, (int, float))
+        assert result == 500
     
-    def test_denormalize_y(self):
+    def test_denormalize_y(self, offline_agent):
         """Test Y coordinate denormalization."""
-        agent = WebAgent()
+        agent = offline_agent
         
         result = agent.denormalize_y(500, 1000)  # 50% of 1000
         print(f"denormalize_y(500, 1000) = {result}")
-        assert isinstance(result, (int, float))
+        assert result == 500
 
 
 class TestWebBrowserLaunch:

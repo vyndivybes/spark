@@ -16,7 +16,7 @@ export function connectBrowserView(socket, update, { timeout = 45000 } = {}) {
         clearTimeout(timer);
         if (sessionId && socket?.connected) socket.emit('stop_web_browser', { session_id: sessionId });
         sessionId = globalThis.crypto.randomUUID();
-        publish({ state: socket?.connected ? 'starting' : 'connecting', image: null, message: socket?.connected ? 'Starting local browser...' : 'Connecting to SPARK...' });
+        publish({ state: socket?.connected ? 'starting' : 'connecting', image: null, inspection: null, message: socket?.connected ? 'Starting local browser...' : 'Connecting to SPARK...' });
         if (socket?.connected) socket.emit('start_web_browser', { session_id: sessionId });
         arm();
     };
@@ -29,13 +29,17 @@ export function connectBrowserView(socket, update, { timeout = 45000 } = {}) {
     const frame = data => {
         if (disposed || data?.session_id !== sessionId || !data.image) return;
         arm();
-        publish({ image: `data:${data.mime_type === 'image/png' ? 'image/png' : 'image/jpeg'};base64,${data.image}`, url: data.url, state: 'ready' });
+        publish({ image: `data:${data.mime_type === 'image/png' ? 'image/png' : 'image/jpeg'};base64,${data.image}`, url: data.url, inspection: state.url === data.url ? state.inspection : null, state: 'ready' });
+    };
+    const inspected = data => {
+        if (!disposed && data?.session_id === sessionId && data.result) publish({ inspection: data.result });
     };
     const disconnected = () => fail('SPARK disconnected. The browser will restart when the connection returns.');
     socket?.on('connect', start);
     socket?.on('disconnect', disconnected);
     socket?.on('web_browser_status', status);
     socket?.on('web_browser_frame', frame);
+    socket?.on('web_browser_inspection', inspected);
     start();
     return {
         retry: start,
@@ -52,6 +56,7 @@ export function connectBrowserView(socket, update, { timeout = 45000 } = {}) {
             socket?.off('disconnect', disconnected);
             socket?.off('web_browser_status', status);
             socket?.off('web_browser_frame', frame);
+            socket?.off('web_browser_inspection', inspected);
             if (socket?.connected) socket.emit('stop_web_browser', { session_id: sessionId });
         },
     };

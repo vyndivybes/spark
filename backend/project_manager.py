@@ -12,6 +12,7 @@ class ProjectManager:
         self.workspace_root = Path(workspace_root)
         self.projects_dir = self.workspace_root / "projects"
         self.current_project = "temp"
+        self._active_file = self.projects_dir / ".active_project"
         
         # Ensure projects root exists
         if not self.projects_dir.exists():
@@ -21,6 +22,10 @@ class ProjectManager:
         # this deleted the entire temp directory, including chat_history.jsonl.
         # Persistent conversation history must not depend on naming a project.
         self.create_project("temp")
+        if self._active_file.is_file():
+            saved = self._active_file.read_text(encoding="utf-8").strip()
+            if saved and (self.projects_dir / saved).is_dir():
+                self.current_project = saved
 
     def create_project(self, name: str):
         """Creates a new project directory with subfolders."""
@@ -43,6 +48,7 @@ class ProjectManager:
         
         if project_path.exists():
             self.current_project = safe_name
+            self._active_file.write_text(safe_name, encoding="utf-8")
             print(f"[ProjectManager] Switched to project: {safe_name}")
             return True, f"Switched to project '{safe_name}'."
         return False, f"Project '{safe_name}' does not exist."

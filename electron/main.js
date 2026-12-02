@@ -19,7 +19,7 @@ const {createWhatsAppWindow}=require('./whatsapp-window.cjs');
 const {createJarvisBridge}=require('./jarvis-bridge.cjs');
 const {createBusinessPortals}=require('./business-portals.cjs');
 const {collectLocalReaSummaries,formatReaInventory}=require('./rea-evidence.cjs');
-const {readBrainDisplay,readLocalRecords}=require('./brain-display.cjs');
+const {readBrainDisplay,readLocalRecords,readCockpitNodes}=require('./brain-display.cjs');
 const {createReaPreview}=require('./rea-preview.cjs');
 
 // A desktop click reuses the current application instead of starting another
@@ -86,8 +86,9 @@ function createWindow() {
         height: 1080,
         ...(windowIcon ? { icon: windowIcon } : {}),
         webPreferences: {
-            nodeIntegration: true,
-            contextIsolation: false, // For simple IPC/Socket.IO usage
+            nodeIntegration: false,
+            contextIsolation: true,
+            preload: path.join(__dirname, 'preload.cjs'),
             autoplayPolicy: 'no-user-gesture-required',
         },
         backgroundColor: '#0b1220',
@@ -284,10 +285,16 @@ app.whenReady().then(async () => {
             throw Error('Invalid preview request.');
         return reaPreview[request.action](request.project,request.id);
     });
-    ipcMain.handle('spark:brain-display', async event => {
+    ipcMain.handle('spark:brain-display', async (event, knownGraph) => {
         if(!trustedWorkspaceSender(event,mainWindow,path.join(__dirname,'../dist/index.html'),process.env.NODE_ENV!=='production'))
             throw Error('Brain display requires the SPARK cockpit.');
-        return readBrainDisplay(app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'..'),{dataRoot,python:process.env.SPARK_PYTHON||'python',vayuDataRoot:path.join(app.getPath('userData'),'vayu-workspace')});
+        return readBrainDisplay(app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'..'),{dataRoot,knownGraph,python:process.env.SPARK_PYTHON||'python',vayuDataRoot:path.join(app.getPath('userData'),'vayu-workspace')});
+    });
+    ipcMain.handle('spark:cockpit-nodes', async (event, request) => {
+        const root = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
+        if(!trustedWorkspaceSender(event, mainWindow, path.join(__dirname, '../dist/index.html'), process.env.NODE_ENV!=='production'))
+            throw Error('Node inventory requires the SPARK cockpit.');
+        return readCockpitNodes(root, {dataRoot, python: process.env.SPARK_PYTHON}, request);
     });
     ipcMain.handle('spark:local-records', async event => {
         if(!trustedWorkspaceSender(event,mainWindow,path.join(__dirname,'../dist/index.html'),process.env.NODE_ENV!=='production'))
@@ -320,6 +327,20 @@ app.whenReady().then(async () => {
         if (parsed.protocol !== 'https:' || !parsed.hostname ||
             parsed.username || parsed.password) {
             throw new Error('Only HTTPS grounded sources may open.');
+        }
+        return shell.openExternal(parsed.href);
+    });
+    ipcMain.handle('spark:open-external', async (event, url) => {
+        if (!mainWindow || event.sender.id !== mainWindow.webContents.id ||
+            typeof url !== 'string' || url.length > 2048) {
+            throw new Error('External URL not allowed.');
+        }
+        let parsed;
+        try { parsed = new URL(url); }
+        catch { throw new Error('Invalid external URL.'); }
+        if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+            !parsed.hostname || parsed.username || parsed.password) {
+            throw new Error('Only HTTP(S) URLs may open externally.');
         }
         return shell.openExternal(parsed.href);
     });

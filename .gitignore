@@ -8,9 +8,11 @@ venv/
 # Optional sidecar environments (Graphiti, Hermes Agent); see start-spark.ps1.
 .venv-*/
 env/
+graphify-out/
 
 # SPARK Specific Local Data
 backend/reference.jpg
+backend/settings.json
 backend/settings.json
 spark.local.json
 backend/last_cad_generation.json

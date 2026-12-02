@@ -92,6 +92,16 @@ def spoken_facts(payload, empty):
             text += " (from " + when[:10] + ")"
         if fact.get("invalid_at"):
             text += ", since superseded"
+            invalid = fact.get("invalid_at")
+            if isinstance(invalid, str) and len(invalid) >= 10:
+                text += " on " + invalid[:10]
+        refs = fact.get("episodes")
+        if isinstance(refs, list):
+            safe = [r for r in refs if isinstance(r, str)
+                    and 0 < len(r) <= 100
+                    and all(c.isalnum() or c in "-_" for c in r)]
+            if safe:
+                text += " (source episode: " + ", ".join(safe[:2]) + ")"
         parts.append(text)
     if not parts:
         return empty

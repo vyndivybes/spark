@@ -19,7 +19,7 @@ def test_audio_constructor_and_voice_write_boundary():
 
 def test_readonly_command_runs_and_mutating_command_rejected():
     result = engine.execute_development_command('git status --short')
-    assert result['returncode'] == 0 and result['error'] is None
+    assert result['returncode'] == 0 and result['error'] is None, result['stderr'] or result['error']
     with patch.object(engine.subprocess, 'run') as runner:
         assert engine.execute_development_command('git reset --hard')['error']
         assert engine.execute_development_command('python -m pytest ../outside.py')['error']

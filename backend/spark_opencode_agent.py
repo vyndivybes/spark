@@ -18,6 +18,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+VOICE_MODELS = {"balanced": "spark-local/spark-qwen:16k", "fast": "spark-local/spark-fast:16k"}
+VOICE_AGENTS = {"coding": "build", "planning": "plan"}
+
 MAX_OUTPUT = 400_000
 MAX_DIFF = 120_000
 TEST_COMMAND_PREFIXES = ("python -m pytest", "python -m unittest", "pytest", "node --test",
@@ -43,7 +46,12 @@ SECRET_PATTS = SECRET_PATTERNS
 
 def discover_opencode(*, finder=shutil.which, version_runner=None):
     """Report the installed OpenCode CLI; never claims a feature is live."""
-    exe = finder("opencode") or finder("opencode.exe") or finder("opencode.cmd")
+    exe = finder("opencode.exe") or finder("opencode") or finder("opencode.cmd")
+    if exe and Path(exe).suffix.lower() == ".cmd":
+        # The npm shim leaves the real process alive if the wrapper times out.
+        native = Path(exe).parent / "node_modules" / "@opencode" / "cli" / "bin" / "opencode.exe"
+        if native.is_file():
+            exe = native
     version = None
     if exe and version_runner:
         try:
@@ -74,7 +82,7 @@ class OpenCodeAgent:
         self.next_id = 0
 
     # -- session ----------------------------------------------------------
-    def run(self, prompt, *, cwd=None, timeout=300):
+    def run(self, prompt, *, cwd=None, timeout=300, model=None, agent=None):
         """Start and await one headless session; output is captured, masked."""
         if not isinstance(prompt, str) or not 10 <= len(prompt) <= 4000:
             raise OpenCodeError("Write a session prompt of 10-4000 characters.")
@@ -84,7 +92,20 @@ class OpenCodeAgent:
         # on what is (or is not) installed on the test host.
         if self._runner is None and not self.installed:
             raise OpenCodeError("OpenCode is not installed on this machine.")
-        command = [self.binary, "run", prompt]
+        command = [self.binary, "run"]
+        # Pin the repository default for headless runs on a shared OpenCode server.
+        config_path = self.root / "opencode.json"
+        try:
+            config = json.loads(config_path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeError, ValueError):
+            config = {}  # Let OpenCode handle missing or non-JSON configuration.
+        if model is None and isinstance(config, dict):
+            model = config.get("model")
+        if isinstance(model, str) and model:
+            command.extend(["--model", model])
+        if agent:
+            command.extend(["--agent", agent])
+        command.append(prompt)
         started = time.time()
         code, out, err = self._run(command, workdir, timeout)
         transcript = mask_secrets((out or "") + "\n" + (err or ""))
@@ -92,7 +113,7 @@ class OpenCodeAgent:
             transcript = transcript[:MAX_OUTPUT] + "\n...[truncated]"
         session = {"id": self._start_session_id(),
                    "cwd": str(workdir), "prompt": prompt,
-                   "started": started, "exit_code": code,
+                   "started": started, "exit_code": code, "model": model, "agent": agent,
                    "state": "completed", "transcript": transcript}
         self.sessions[session["id"]] = session
         return session

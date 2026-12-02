@@ -256,7 +256,7 @@ MCP_VOICE_TOOLS = {
         "argument": "entity", "minimum": 1, "maximum": 120,
         "label": "Graphiti", "callback": "on_graphiti_entity", "timeout": 45},
     "ask_hermes_experience": {
-        "argument": "kind", "choices": ("skills", "memories", "status"),
+        "argument": "kind", "choices": ("skills", "memories", "status", "execution_status", "execution_local", "execution_denied"),
         "label": "Hermes", "callback": "on_hermes_query", "timeout": 45},
     "search_obsidian_notes": {
         "argument": "query", "minimum": 1, "maximum": 120,
@@ -2034,7 +2034,19 @@ if __name__ == "__main__":
         help="pixels to stream from",
         choices=["camera", "screen", "none"],
     )
+    parser.add_argument(
+        "--legacy-root",
+        action="store_true",
+        help="Use legacy root spark.py AudioLoop instead of canonical backend/spark.py",
+    )
     args = parser.parse_args()
-    main = AudioLoop(video_mode=args.mode)
+    if not args.legacy_root:
+        backend_dir = str(Path(__file__).resolve().parent / "backend")
+        if backend_dir not in sys.path:
+            sys.path.insert(0, backend_dir)
+        from backend.spark import AudioLoop as CanonicalAudioLoop
+        main = CanonicalAudioLoop(video_mode=args.mode)
+    else:
+        main = AudioLoop(video_mode=args.mode)
     asyncio.run(main.run())
 

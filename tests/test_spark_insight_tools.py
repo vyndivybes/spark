@@ -141,8 +141,10 @@ class DispatchTests(_AudioLoopCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             def git(*args):
-                return subprocess.run(['git', *args], cwd=root, check=True,
-                                      capture_output=True, text=True, timeout=10).stdout.strip()
+                result = subprocess.run(['git', *args], cwd=root,
+                                        capture_output=True, text=True, env=os.environ.copy(), timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return result.stdout.strip()
             git('init', '-b', 'source-fixture')
             source = root / 'sample.py'
             source.write_text('value = 1\n', encoding='utf-8')

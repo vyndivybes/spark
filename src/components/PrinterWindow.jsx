@@ -1,14 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { X, RefreshCw, Printer, Thermometer, Clock, FileText, CheckCircle, AlertTriangle, ExternalLink } from 'lucide-react';
+import { openExternalUrl } from '../utils/electronBridge.mjs';
 
 const openPrinterDashboard = (host) => {
     const url = `http://${host}`;
-    if (typeof window.require === 'function') {
-        try {
-            return window.require('electron').shell.openExternal(url);
-        } catch (_) {}
-    }
-    window.open(url, '_blank', 'noopener,noreferrer');
+    return openExternalUrl(url);
 };
 
 const PrinterWindow = ({

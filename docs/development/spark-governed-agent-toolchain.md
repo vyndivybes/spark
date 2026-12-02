@@ -19,7 +19,17 @@ This is a set of local agent workflow entrypoints. External upstream packages ar
 
 ## Authorized local operations
 
-- SPARK's opencode.json preserves powershell.exe and the existing :free OmniRoute models. Never add a paid fallback or spend API credits without founder approval.
+- SPARK's opencode.json uses OpenCode 2 with PowerShell and the local Ollama profile `spark-qwen:16k`. The SPARK launcher starts a dedicated Ollama listener at `127.0.0.1:11435` when needed. To recreate the profile, put `FROM qwen3.5:0.8b` and `PARAMETER num_ctx 16384` on separate lines in a Modelfile and run `ollama create spark-qwen:16k -f Modelfile`. The Workbench uses this project default. An existing free OmniRoute route can still be selected explicitly in OpenCode when its gateway is running.
+- In a connected owner voice session, say "Spark, use the fast model" or "Spark, use the balanced model". Say "Spark, load the planning agent" or "Spark, load the coding agent". The selected pair applies to subsequent OpenCode Workbench sessions in that project until SPARK restarts. Use "Spark, check OpenCode status" to hear the selection. The fast profile uses `spark-fast:16k`, created with `FROM qwen2.5:0.5b` and `PARAMETER num_ctx 16384` in its Modelfile.
+- REA connects through the locally installed npm package. OpenCode exposes static inspection for artifacts, model files, binary hardening, and VSIX packages.
+- Run this from the SPARK checkout in PowerShell to query its MCP status.
+
+```powershell
+$location = [uri]::EscapeDataString((Get-Location).Path)
+opencode api GET "/api/mcp?location%5Bdirectory%5D=$location"
+```
+
+- Install the pinned Chrome DevTools MCP package with `npm install --prefix "$env:LOCALAPPDATA/SPARK/opencode-tools" --save-exact chrome-devtools-mcp@1.13.0`.
 - Chrome DevTools stays isolated with no usage statistics or CrUX telemetry. No personal Chrome profiles, production cookies or secrets in agent/browser logs.
 - For Modern Web Guidance, first review https://github.com/GoogleChrome/modern-web-guidance, then pin an approved CLI revision. Its command family includes modern-web-guidance legacy-scan .; do not run unreviewed floating-version installers.
 - For Plannotator, inspect https://github.com/backnotprop/plannotator and verify a local signed/reviewed binary before enabling its disabled OpenCode entry; its local MCP command is plannotator inbox mcp.
