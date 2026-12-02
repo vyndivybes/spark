@@ -157,6 +157,23 @@ def create_health_router(status_provider, *, inference_journal=None, governance_
         from spark_resource_telemetry import GLOBAL_TELEMETRY
         return GLOBAL_TELEMETRY.summary()
 
+    @router.get("/bridges/status")
+    async def bridges_status():
+        from pathlib import Path
+        from spark_bridge_switches import BridgeSwitchStore
+        root = Path(inference_journal).parent if inference_journal is not None else Path.home() / ".spark"
+        return BridgeSwitchStore(root / "bridge-switches.json").status()
+
+    @router.post("/bridges/toggle")
+    async def bridges_toggle(payload: dict = Body(default={})):
+        from pathlib import Path
+        from spark_bridge_switches import BridgeSwitchStore
+        bridge_id = str((payload or {}).get("id") or "").strip()
+        enabled = bool((payload or {}).get("enabled"))
+        root = Path(inference_journal).parent if inference_journal is not None else Path.home() / ".spark"
+        res = BridgeSwitchStore(root / "bridge-switches.json").set_enabled(bridge_id, enabled)
+        return res if res.get("ok") else JSONResponse(res, status_code=400)
+
     @router.post("/v1/chat/completions")
     async def openai_compat_chat(
         payload: dict = Body(default={}),

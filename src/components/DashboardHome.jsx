@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
     Activity,
@@ -10,6 +10,7 @@ import {
     Mic,
     MicOff,
     Network,
+    Power,
     ShieldCheck,
     Sparkles,
     Workflow,
@@ -53,11 +54,52 @@ export default function DashboardHome({
     const graphCount = brainGraph?.totalNodes ?? brainGraph?.nodes?.length;
     const provider = diagnostics?.ai_provider || (ready ? 'Neural Ready' : 'Standby');
     const latest = messages?.length ? messages[messages.length - 1] : null;
+    const [showBridges, setShowBridges] = useState(false);
+    const [bridges, setBridges] = useState({
+        vaos: { label: 'VAOS', enabled: true },
+        vyndi_os: { label: 'VYNDI OS', enabled: true },
+        vedm: { label: 'VEDM', enabled: true },
+        whatsapp: { label: 'WhatsApp', enabled: true },
+        telegram: { label: 'Telegram', enabled: true },
+        gmail: { label: 'Gmail', enabled: true },
+        gdrive: { label: 'Google Drive', enabled: true },
+        graphiti: { label: 'Graphiti', enabled: true },
+        graphify: { label: 'Graphify', enabled: true },
+        holo_files: { label: 'Holo PC Files (Hand)', enabled: true },
+        brain_graph: { label: 'Brain Graph / Neural', enabled: true },
+    });
+
+    useEffect(() => {
+        if (!connected) return;
+        fetch('http://127.0.0.1:8000/bridges/status')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                if (data?.ok && data.bridges) setBridges(data.bridges);
+            })
+            .catch(() => {});
+    }, [connected]);
+
+    const toggleBridge = async (id) => {
+        const next = !bridges[id]?.enabled;
+        setBridges((prev) => ({ ...prev, [id]: { ...prev[id], enabled: next } }));
+        try {
+            const res = await fetch('http://127.0.0.1:8000/bridges/toggle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id, enabled: next }),
+            });
+            const data = await res.json();
+            if (data?.ok && data.bridges) setBridges(data.bridges);
+        } catch {
+            // Keep optimistic local toggle if backend is restarting
+        }
+    };
 
     const dockItems = [
         { label: 'Voice', icon: AudioLines, action: onCockpit, primary: true },
         { label: 'Knowledge', icon: BookOpen, action: () => navigate('Knowledge') },
         { label: 'Missions', icon: Workflow, action: () => navigate('Missions') },
+        { label: 'Bridges', icon: Power, action: () => setShowBridges((v) => !v) },
         { label: 'Devices', icon: Network, action: () => navigate('Connections') },
         { label: 'Tools', icon: LayoutGrid, action: onTools },
     ];
@@ -245,6 +287,52 @@ export default function DashboardHome({
                             {senderName(latest.sender || latest.role)}:
                         </strong>
                         {String(latest.text || latest.content || '')}
+                    </div>
+                )}
+                {showBridges && (
+                    <div
+                        aria-label="Bridges and kill switches"
+                        style={{
+                            width: '100%',
+                            maxWidth: 780,
+                            padding: '14px 16px',
+                            borderRadius: 20,
+                            background: 'rgba(6, 12, 26, 0.82)',
+                            border: '1px solid rgba(56, 189, 248, 0.25)',
+                            backdropFilter: 'blur(18px)',
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+                            gap: 8,
+                            marginTop: 6,
+                        }}
+                    >
+                        {Object.entries(bridges).map(([id, item]) => (
+                            <button
+                                key={id}
+                                onClick={() => toggleBridge(id)}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    padding: '8px 12px',
+                                    borderRadius: 12,
+                                    border: item.enabled
+                                        ? '1px solid rgba(52, 211, 153, 0.4)'
+                                        : '1px solid rgba(248, 113, 113, 0.35)',
+                                    background: item.enabled
+                                        ? 'rgba(16, 185, 129, 0.12)'
+                                        : 'rgba(239, 68, 68, 0.1)',
+                                    color: '#f8fafc',
+                                    fontSize: 12,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                <span>{item.label}</span>
+                                <strong style={{ color: item.enabled ? '#34d399' : '#f87171', fontSize: 11 }}>
+                                    {item.enabled ? 'ON' : 'KILLED'}
+                                </strong>
+                            </button>
+                        ))}
                     </div>
                 )}
             </main>
