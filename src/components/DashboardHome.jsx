@@ -3,7 +3,6 @@ import { motion, useReducedMotion } from 'framer-motion';
 import {
     Activity,
     AudioLines,
-    BookOpen,
     Cpu,
     HelpCircle,
     Mic,
@@ -13,14 +12,10 @@ import {
     Sliders,
     Volume2,
 } from 'lucide-react';
-import HolographicCore from './HolographicCore';
 import { mountScrollCraft } from '../motion/scrollCraft.mjs';
 
 const pctNum = (value) =>
     typeof value === 'number' && Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 0;
-
-const percentage = (value) =>
-    typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(0)}%` : '—';
 
 const senderName = (sender) =>
     ['user', 'User', 'You'].includes(sender)
@@ -31,17 +26,17 @@ const senderName = (sender) =>
 
 const hudPanel = {
     position: 'relative',
-    background: 'linear-gradient(155deg, rgba(4, 20, 44, 0.78), rgba(2, 9, 22, 0.88))',
-    border: '1px solid rgba(56, 189, 248, 0.42)',
-    clipPath: 'polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px)',
-    padding: '12px 14px',
-    backdropFilter: 'blur(18px)',
-    boxShadow: '0 0 26px rgba(14, 165, 233, 0.16), inset 0 0 18px rgba(56, 189, 248, 0.08)',
+    background: 'linear-gradient(155deg, rgba(4, 22, 48, 0.72), rgba(2, 9, 24, 0.86))',
+    border: '1px solid rgba(56, 189, 248, 0.48)',
+    clipPath: 'polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)',
+    padding: '10px 12px',
+    backdropFilter: 'blur(20px)',
+    boxShadow: '0 0 30px rgba(14, 165, 233, 0.18), inset 0 0 22px rgba(56, 189, 248, 0.09)',
 };
 
 const hudTitle = {
-    fontSize: 10,
-    letterSpacing: '0.22em',
+    fontSize: 9.5,
+    letterSpacing: '0.24em',
     textTransform: 'uppercase',
     color: '#38bdf8',
     fontWeight: 700,
@@ -49,8 +44,8 @@ const hudTitle = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottom: '1px solid rgba(56, 189, 248, 0.2)',
-    paddingBottom: 5,
+    borderBottom: '1px solid rgba(56, 189, 248, 0.25)',
+    paddingBottom: 4,
 };
 
 const SKILLS_CATALOG = [
@@ -62,7 +57,7 @@ const SKILLS_CATALOG = [
     },
     {
         id: 'cli_ollama',
-        name: 'CLI-Anything Ollama',
+        name: 'CLI-Anything',
         voice: '"Check Ollama status" or "List local models"',
         guide: 'Runs verified local Ollama CLI commands with deterministic SQLite receipts and zero shell injection.',
     },
@@ -74,7 +69,7 @@ const SKILLS_CATALOG = [
     },
     {
         id: 'presenter',
-        name: 'Browser Presenter',
+        name: 'Presenter',
         voice: '"Start presenter", "Scroll smoothly", "Pause presenter"',
         guide: 'Hands-free voice scrolling and navigation for webpages and documents.',
     },
@@ -86,7 +81,7 @@ const SKILLS_CATALOG = [
     },
     {
         id: 'security_audit',
-        name: 'Security & Code Review',
+        name: 'Security & Review',
         voice: '"Report cognitive intelligence" or open Missions',
         guide: 'Runs sandboxed security audits, governed code review, and verified learning reports.',
     },
@@ -111,6 +106,36 @@ const INITIAL_BRIDGES = {
     pc_optimization: { label: 'PC Optimization', enabled: true },
     autonomy: { label: 'Autonomy', enabled: true },
 };
+
+function RadialGauge({ label, value }) {
+    const r = 24;
+    const c = 2 * Math.PI * r;
+    const offset = c - (value / 100) * c;
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+            <svg width="62" height="62" viewBox="0 0 62 62">
+                <circle cx="31" cy="31" r={r} fill="none" stroke="rgba(56,189,248,0.16)" strokeWidth="5" />
+                <circle
+                    cx="31"
+                    cy="31"
+                    r={r}
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeDasharray={c}
+                    strokeDashoffset={offset}
+                    transform="rotate(-90 31 31)"
+                    style={{ filter: 'drop-shadow(0 0 6px #38bdf8)' }}
+                />
+                <text x="31" y="35" textAnchor="middle" fill="#f8fafc" fontSize="12" fontWeight="700" fontFamily="monospace">
+                    {value}%
+                </text>
+            </svg>
+            <span style={{ fontSize: 9, letterSpacing: '0.16em', color: '#94a3b8' }}>{label}</span>
+        </div>
+    );
+}
 
 export default function DashboardHome({
     brainGraph,
@@ -221,15 +246,15 @@ export default function DashboardHome({
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             padding: '5px 8px',
-                            borderRadius: 6,
+                            borderRadius: 5,
                             border: item.enabled
-                                ? '1px solid rgba(56, 189, 248, 0.4)'
-                                : '1px solid rgba(248, 113, 113, 0.4)',
+                                ? '1px solid rgba(56, 189, 248, 0.45)'
+                                : '1px solid rgba(248, 113, 113, 0.42)',
                             background: item.enabled
                                 ? 'rgba(14, 165, 233, 0.14)'
                                 : 'rgba(239, 68, 68, 0.12)',
                             color: '#f8fafc',
-                            fontSize: 11,
+                            fontSize: 10.5,
                             cursor: 'pointer',
                         }}
                     >
@@ -245,6 +270,8 @@ export default function DashboardHome({
         </div>
     );
 
+    const waveBars = [14, 28, 42, 22, 54, 34, 62, 46, 30, 58, 40, 24, 50, 32, 18, 36, 20];
+
     return (
         <div
             ref={motionRoot}
@@ -255,16 +282,14 @@ export default function DashboardHome({
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                padding: '10px 18px 16px',
-                gap: 12,
+                padding: '10px 18px 14px',
+                gap: 10,
                 overflow: 'hidden',
                 background:
-                    'radial-gradient(ellipse 64% 56% at 50% 48%, rgba(14, 165, 233, 0.24), rgba(5, 16, 36, 0.94) 55%, #010510 100%)',
-                borderTop: '2px solid rgba(56, 189, 248, 0.35)',
-                borderBottom: '2px solid rgba(56, 189, 248, 0.35)',
+                    'radial-gradient(circle at 50% 46%, rgba(14, 165, 233, 0.3), rgba(5, 18, 42, 0.94) 48%, #01040c 100%)',
             }}
         >
-            {/* Holographic Visor Grid */}
+            {/* Holographic Perspective Grid */}
             <div
                 aria-hidden="true"
                 style={{
@@ -272,13 +297,13 @@ export default function DashboardHome({
                     inset: 0,
                     pointerEvents: 'none',
                     backgroundImage:
-                        'linear-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.055) 1px, transparent 1px)',
-                    backgroundSize: '36px 36px',
-                    maskImage: 'radial-gradient(circle at 50% 50%, black 32%, transparent 82%)',
+                        'linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px)',
+                    backgroundSize: '34px 34px',
+                    maskImage: 'radial-gradient(circle at 50% 50%, black 34%, transparent 84%)',
                 }}
             />
 
-            {/* TOP BEVELED JARVIS VISOR BAR */}
+            {/* TOP BEVELED JARVIS VISOR */}
             <header
                 aria-label="JARVIS Visor"
                 style={{
@@ -287,90 +312,73 @@ export default function DashboardHome({
                     display: 'grid',
                     gridTemplateColumns: '1fr auto 1fr',
                     alignItems: 'center',
-                    padding: '6px 18px',
-                    clipPath: 'polygon(16px 0, calc(100% - 16px) 0, 100% 100%, 0 100%)',
-                    background: 'rgba(3, 14, 34, 0.85)',
-                    borderBottom: '1px solid rgba(56, 189, 248, 0.45)',
-                    backdropFilter: 'blur(16px)',
+                    padding: '6px 20px',
+                    clipPath: 'polygon(18px 0, calc(100% - 18px) 0, 100% 100%, 0 100%)',
+                    background: 'rgba(2, 14, 34, 0.88)',
+                    borderBottom: '1px solid rgba(56, 189, 248, 0.55)',
+                    boxShadow: '0 4px 24px rgba(14, 165, 233, 0.22)',
                 }}
             >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: muted ? '#94a3b8' : '#34d399' }}>
                         {muted ? <MicOff size={14} /> : <Mic size={14} />}
-                        <strong>{muted ? 'VOICE STANDBY' : 'VOICE COMMAND ACTIVE'}</strong>
+                        <strong>{muted ? 'VOICE STANDBY' : 'VOICE ACTIVE'}</strong>
                     </span>
                 </div>
 
                 <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 10, letterSpacing: '0.35em', color: '#38bdf8', fontWeight: 700 }}>
+                    <div style={{ fontSize: 10, letterSpacing: '0.38em', color: '#38bdf8', fontWeight: 700 }}>
                         SPARK 2.0
                     </div>
-                    <div style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', fontFamily: 'monospace', lineHeight: 1.05 }}>
+                    <div style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', fontFamily: 'monospace', lineHeight: 1.05, textShadow: '0 0 14px rgba(56,189,248,0.65)' }}>
                         {timeStr}
                     </div>
-                    <div style={{ fontSize: 9, letterSpacing: '0.18em', color: '#94a3b8' }}>{dateStr}</div>
+                    <div style={{ fontSize: 9, letterSpacing: '0.2em', color: '#7dd3fc' }}>{dateStr}</div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, fontSize: 11 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 11 }}>
                     <span
                         style={{
                             width: 8,
                             height: 8,
                             borderRadius: '50%',
                             background: connected ? '#38bdf8' : '#f87171',
-                            boxShadow: connected ? '0 0 12px #38bdf8' : 'none',
+                            boxShadow: connected ? '0 0 14px #38bdf8' : 'none',
                         }}
                     />
-                    <span style={{ color: '#e2e8f0', fontFamily: 'monospace', textTransform: 'uppercase' }}>{provider}</span>
+                    <span style={{ color: '#e0f2fe', fontFamily: 'monospace', textTransform: 'uppercase' }}>{provider}</span>
                 </div>
             </header>
 
-            {/* 3-COLUMN SYMMETRICAL JARVIS COCKPIT */}
+            {/* 3-COLUMN LUMINOUS ARC-REACTOR HUD */}
             <main
                 style={{
                     position: 'relative',
                     zIndex: 2,
                     display: 'grid',
-                    gridTemplateColumns: 'minmax(250px, 315px) minmax(280px, 1fr) minmax(250px, 315px)',
+                    gridTemplateColumns: 'minmax(240px, 300px) minmax(300px, 1fr) minmax(240px, 300px)',
                     alignItems: 'center',
                     gap: 14,
                     flex: 1,
                 }}
             >
-                {/* LEFT WING: SYSTEM STATUS + COMMS + KNOWLEDGE */}
+                {/* LEFT HUD WING */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <section style={hudPanel} aria-label="System Telemetry">
                         <div style={hudTitle}>
-                            <span>SYSTEM STATUS</span>
-                            <Activity size={13} />
+                            <span>SYSTEM DIAGNOSTICS</span>
+                            <Activity size={12} />
                         </div>
-                        {[
-                            ['CPU', cpuPct, connected ? percentage(host.cpu_percent) : '—'],
-                            ['MEMORY', ramPct, connected ? percentage(host.ram_percent) : '—'],
-                        ].map(([label, val, text]) => (
-                            <div key={label} style={{ marginBottom: 7 }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#cbd5e1', marginBottom: 3 }}>
-                                    <span>{label}</span>
-                                    <span style={{ fontFamily: 'monospace', color: '#38bdf8' }}>{text}</span>
-                                </div>
-                                <div style={{ height: 5, borderRadius: 2, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
-                                    <div
-                                        style={{
-                                            width: `${val}%`,
-                                            height: '100%',
-                                            background: 'linear-gradient(90deg, #0284c7, #38bdf8)',
-                                            boxShadow: '0 0 10px rgba(56,189,248,0.7)',
-                                        }}
-                                    />
-                                </div>
-                            </div>
-                        ))}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: '#94a3b8' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', padding: '2px 0 6px' }}>
+                            <RadialGauge label="CPU" value={cpuPct} />
+                            <RadialGauge label="RAM" value={ramPct} />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 10, color: '#7dd3fc' }}>
                             <ShieldCheck size={12} color="#34d399" />
                             <span>
                                 {typeof graphCount === 'number'
-                                    ? `${graphCount.toLocaleString()} neural nodes`
-                                    : brainError || 'Local-first privacy'}
+                                    ? `${graphCount.toLocaleString()} neural nodes online`
+                                    : brainError || 'Local-first privacy active'}
                             </span>
                         </div>
                     </section>
@@ -392,9 +400,9 @@ export default function DashboardHome({
                     </section>
                 </div>
 
-                {/* CENTER VOLUMETRIC TARGET RETICLE + WORKBENCH + VOICE SKILL GUIDE */}
+                {/* CENTER LUMINOUS ARC-REACTOR CORE */}
                 <section
-                    aria-label="Neural Target Core"
+                    aria-label="SPARK AI Core"
                     style={{
                         display: 'flex',
                         flexDirection: 'column',
@@ -403,162 +411,69 @@ export default function DashboardHome({
                         gap: 12,
                     }}
                 >
-                    <div
-                        style={{
-                            position: 'relative',
-                            padding: 22,
-                            borderRadius: '50%',
-                            border: '2px solid rgba(56, 189, 248, 0.45)',
-                            boxShadow:
-                                '0 0 80px rgba(14, 165, 233, 0.32), inset 0 0 50px rgba(56, 189, 248, 0.16)',
-                        }}
-                    >
-                        <div
-                            style={{
-                                padding: 10,
-                                borderRadius: '50%',
-                                border: '1px dashed rgba(56, 189, 248, 0.55)',
-                            }}
+                    <div style={{ position: 'relative', width: 250, height: 250, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <motion.svg
+                            width="250"
+                            height="250"
+                            viewBox="0 0 250 250"
+                            style={{ position: 'absolute', inset: 0 }}
+                            animate={reduced ? {} : { rotate: 360 }}
+                            transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
                         >
-                            <HolographicCore
-                                connected={connected}
-                                ready={ready}
-                                graphCount={graphCount}
-                                cpu={percentage(host.cpu_percent)}
-                                memory={percentage(host.ram_percent)}
-                                provider={diagnostics?.ai_provider}
-                            />
+                            <circle cx="125" cy="125" r="118" fill="none" stroke="rgba(56,189,248,0.4)" strokeWidth="1.5" strokeDasharray="10 8" />
+                            <circle cx="125" cy="125" r="102" fill="none" stroke="rgba(14,165,233,0.75)" strokeWidth="3" strokeDasharray="48 16 14 16" style={{ filter: 'drop-shadow(0 0 10px #38bdf8)' }} />
+                        </motion.svg>
+                        <motion.svg
+                            width="250"
+                            height="250"
+                            viewBox="0 0 250 250"
+                            style={{ position: 'absolute', inset: 0 }}
+                            animate={reduced ? {} : { rotate: -360 }}
+                            transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
+                        >
+                            <circle cx="125" cy="125" r="84" fill="none" stroke="rgba(125,211,252,0.7)" strokeWidth="2" strokeDasharray="24 12" />
+                            <circle cx="125" cy="125" r="68" fill="rgba(14,165,233,0.12)" stroke="rgba(56,189,248,0.85)" strokeWidth="2.5" style={{ filter: 'drop-shadow(0 0 16px #38bdf8)' }} />
+                        </motion.svg>
+                        <div style={{ position: 'relative', textAlign: 'center', zIndex: 2 }}>
+                            <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.24em', color: '#f8fafc', textShadow: '0 0 18px #38bdf8' }}>
+                                SPARK
+                            </div>
+                            <div style={{ fontSize: 10, letterSpacing: '0.26em', color: '#7dd3fc', marginTop: 2 }}>
+                                {connected ? 'AI CORE ONLINE' : 'CORE STANDBY'}
+                            </div>
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
-                        <motion.button
-                            onClick={onCockpit}
-                            whileHover={reduced ? {} : { scale: 1.04 }}
-                            whileTap={reduced ? {} : { scale: 0.97 }}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 9,
-                                padding: '11px 22px',
-                                borderRadius: 999,
-                                border: '1px solid rgba(56, 189, 248, 0.8)',
-                                background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.94), rgba(29, 78, 216, 0.9))',
-                                color: '#ffffff',
-                                fontSize: 12,
-                                fontWeight: 700,
-                                letterSpacing: '0.1em',
-                                cursor: 'pointer',
-                                boxShadow: '0 0 34px rgba(14, 165, 233, 0.55)',
-                            }}
-                        >
-                            <AudioLines size={16} />
-                            OPEN WORKBENCH
-                        </motion.button>
-                        <motion.button
-                            onClick={() => window.sparkElectron?.invoke('spark:open-experience', 'holo').catch(() => {})}
-                            whileHover={reduced ? {} : { scale: 1.04 }}
-                            whileTap={reduced ? {} : { scale: 0.97 }}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '11px 14px',
-                                borderRadius: 999,
-                                border: '1px solid rgba(52, 211, 153, 0.55)',
-                                background: 'rgba(16, 185, 129, 0.16)',
-                                color: '#6ee7b7',
-                                fontSize: 11,
-                                fontWeight: 700,
-                                letterSpacing: '0.06em',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            HOLO 3D + HANDS
-                        </motion.button>
-                        <motion.button
-                            onClick={() => window.sparkElectron?.invoke('spark:open-experience', 'brain-map').catch(() => {})}
-                            whileHover={reduced ? {} : { scale: 1.04 }}
-                            whileTap={reduced ? {} : { scale: 0.97 }}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '11px 14px',
-                                borderRadius: 999,
-                                border: '1px solid rgba(56, 189, 248, 0.45)',
-                                background: 'rgba(14, 165, 233, 0.14)',
-                                color: '#7dd3fc',
-                                fontSize: 11,
-                                fontWeight: 700,
-                                letterSpacing: '0.06em',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            3D BRAIN GRAPH
-                        </motion.button>
-                        <motion.button
-                            onClick={() => {
-                                if (document.fullscreenElement) {
-                                    document.exitFullscreen?.().catch(() => {});
-                                } else {
-                                    document.documentElement.requestFullscreen?.().catch(() => {});
-                                }
-                            }}
-                            whileHover={reduced ? {} : { scale: 1.04 }}
-                            whileTap={reduced ? {} : { scale: 0.97 }}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '11px 14px',
-                                borderRadius: 999,
-                                border: '1px solid rgba(148, 163, 184, 0.35)',
-                                background: 'rgba(4, 18, 40, 0.8)',
-                                color: '#e2e8f0',
-                                fontSize: 11,
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                            }}
-                        >
-                            AR HUD FULLSCREEN
-                        </motion.button>
-                        <motion.button
-                            onClick={onTools}
-                            whileHover={reduced ? {} : { scale: 1.04 }}
-                            whileTap={reduced ? {} : { scale: 0.97 }}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '11px 14px',
-                                borderRadius: 999,
-                                border: '1px solid rgba(56, 189, 248, 0.4)',
-                                background: 'rgba(4, 18, 40, 0.8)',
-                                color: '#e2e8f0',
-                                fontSize: 11,
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                            }}
-                        >
-                            <Sliders size={14} />
-                            ALL TOOLS
-                        </motion.button>
+                    {/* Live Voice Waveform Strip */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 3, height: 28 }}>
+                        {waveBars.map((h, i) => (
+                            <motion.span
+                                key={i}
+                                animate={reduced ? {} : { height: [h * 0.35, h * 0.55, h * 0.25, h * 0.45] }}
+                                transition={{ duration: 1.4 + (i % 4) * 0.25, repeat: Infinity, ease: 'easeInOut' }}
+                                style={{
+                                    width: 3,
+                                    height: h * 0.4,
+                                    borderRadius: 99,
+                                    background: 'linear-gradient(180deg, #7dd3fc, #0284c7)',
+                                    boxShadow: '0 0 8px rgba(56,189,248,0.8)',
+                                }}
+                            />
+                        ))}
                     </div>
 
-                    {/* Optional Inline Voice & Skill Guide (appears when any skill is toggled/clicked) */}
                     {selectedSkill && (
                         <div
                             style={{
                                 ...hudPanel,
-                                maxWidth: 440,
+                                maxWidth: 420,
                                 width: '100%',
-                                padding: '10px 14px',
-                                borderColor: 'rgba(52, 211, 153, 0.5)',
+                                padding: '9px 12px',
+                                borderColor: 'rgba(52, 211, 153, 0.55)',
                             }}
                         >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                                <strong style={{ fontSize: 12, color: '#38bdf8' }}>
+                                <strong style={{ fontSize: 11, color: '#38bdf8' }}>
                                     {selectedSkill.name} — {activeSkills[selectedSkill.id] ? 'ACTIVE' : 'PAUSED'}
                                 </strong>
                                 <div style={{ display: 'flex', gap: 6 }}>
@@ -568,24 +483,24 @@ export default function DashboardHome({
                                             display: 'inline-flex',
                                             alignItems: 'center',
                                             gap: 4,
-                                            padding: '3px 8px',
-                                            borderRadius: 6,
-                                            border: '1px solid rgba(56, 189, 248, 0.45)',
-                                            background: 'rgba(14, 165, 233, 0.18)',
+                                            padding: '2px 8px',
+                                            borderRadius: 5,
+                                            border: '1px solid rgba(56, 189, 248, 0.5)',
+                                            background: 'rgba(14, 165, 233, 0.2)',
                                             color: '#e0f2fe',
                                             fontSize: 10,
                                             cursor: 'pointer',
                                         }}
                                     >
-                                        <Volume2 size={12} />
+                                        <Volume2 size={11} />
                                         Speak Guide
                                     </button>
                                     <button
                                         onClick={() => setSelectedSkill(null)}
                                         style={{
-                                            padding: '3px 7px',
-                                            borderRadius: 6,
-                                            border: '1px solid rgba(148, 163, 184, 0.25)',
+                                            padding: '2px 6px',
+                                            borderRadius: 5,
+                                            border: '1px solid rgba(148, 163, 184, 0.3)',
                                             background: 'transparent',
                                             color: '#94a3b8',
                                             fontSize: 10,
@@ -596,8 +511,8 @@ export default function DashboardHome({
                                     </button>
                                 </div>
                             </div>
-                            <p style={{ margin: '0 0 4px', fontSize: 11, color: '#cbd5e1' }}>{selectedSkill.guide}</p>
-                            <div style={{ fontSize: 11, color: '#34d399' }}>
+                            <p style={{ margin: '0 0 3px', fontSize: 10.5, color: '#cbd5e1' }}>{selectedSkill.guide}</p>
+                            <div style={{ fontSize: 10.5, color: '#34d399' }}>
                                 <strong>Say:</strong> {selectedSkill.voice}
                             </div>
                         </div>
@@ -606,11 +521,11 @@ export default function DashboardHome({
                     {latest && !selectedSkill && (
                         <div
                             style={{
-                                maxWidth: 420,
-                                padding: '6px 14px',
+                                maxWidth: 400,
+                                padding: '5px 14px',
                                 borderRadius: 999,
-                                background: 'rgba(4, 18, 40, 0.78)',
-                                border: '1px solid rgba(56, 189, 248, 0.26)',
+                                background: 'rgba(4, 18, 40, 0.8)',
+                                border: '1px solid rgba(56, 189, 248, 0.3)',
                                 fontSize: 11,
                                 color: '#cbd5e1',
                                 whiteSpace: 'nowrap',
@@ -626,7 +541,7 @@ export default function DashboardHome({
                     )}
                 </section>
 
-                {/* RIGHT WING: SKILLS (WITH VOICE GUIDE) + REPOS & AUTONOMY */}
+                {/* RIGHT HUD WING */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <section style={hudPanel} aria-label="Skills & Voice Guide">
                         <div style={hudTitle}>
@@ -645,9 +560,9 @@ export default function DashboardHome({
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
                                             padding: '5px 8px',
-                                            borderRadius: 6,
+                                            borderRadius: 5,
                                             border: on
-                                                ? '1px solid rgba(52, 211, 153, 0.42)'
+                                                ? '1px solid rgba(52, 211, 153, 0.48)'
                                                 : '1px solid rgba(148, 163, 184, 0.25)',
                                             background: on
                                                 ? 'rgba(16, 185, 129, 0.14)'
@@ -678,6 +593,123 @@ export default function DashboardHome({
                     </section>
                 </div>
             </main>
+
+            {/* SINGLE-ROW BOTTOM BEVELED ACTION VISOR */}
+            <footer
+                aria-label="Primary Action Visor"
+                style={{
+                    position: 'relative',
+                    zIndex: 2,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '8px 18px',
+                    clipPath: 'polygon(18px 0, calc(100% - 18px) 0, 100% 100%, 0 100%)',
+                    background: 'rgba(2, 14, 34, 0.88)',
+                    borderTop: '1px solid rgba(56, 189, 248, 0.5)',
+                }}
+            >
+                <motion.button
+                    onClick={onCockpit}
+                    whileHover={reduced ? {} : { scale: 1.04 }}
+                    whileTap={reduced ? {} : { scale: 0.97 }}
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '9px 20px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(56, 189, 248, 0.85)',
+                        background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.94), rgba(29, 78, 216, 0.9))',
+                        color: '#ffffff',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        letterSpacing: '0.12em',
+                        cursor: 'pointer',
+                        boxShadow: '0 0 24px rgba(14, 165, 233, 0.55)',
+                    }}
+                >
+                    <AudioLines size={15} />
+                    WORKBENCH
+                </motion.button>
+                <motion.button
+                    onClick={() => window.sparkElectron?.invoke('spark:open-experience', 'holo').catch(() => {})}
+                    whileHover={reduced ? {} : { scale: 1.04 }}
+                    style={{
+                        padding: '9px 14px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(52, 211, 153, 0.55)',
+                        background: 'rgba(16, 185, 129, 0.16)',
+                        color: '#6ee7b7',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        letterSpacing: '0.08em',
+                        cursor: 'pointer',
+                    }}
+                >
+                    HOLO 3D + HANDS
+                </motion.button>
+                <motion.button
+                    onClick={() => window.sparkElectron?.invoke('spark:open-experience', 'brain-map').catch(() => {})}
+                    whileHover={reduced ? {} : { scale: 1.04 }}
+                    style={{
+                        padding: '9px 14px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(56, 189, 248, 0.48)',
+                        background: 'rgba(14, 165, 233, 0.16)',
+                        color: '#7dd3fc',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        letterSpacing: '0.08em',
+                        cursor: 'pointer',
+                    }}
+                >
+                    3D BRAIN GRAPH
+                </motion.button>
+                <motion.button
+                    onClick={() => {
+                        if (document.fullscreenElement) {
+                            document.exitFullscreen?.().catch(() => {});
+                        } else {
+                            document.documentElement.requestFullscreen?.().catch(() => {});
+                        }
+                    }}
+                    whileHover={reduced ? {} : { scale: 1.04 }}
+                    style={{
+                        padding: '9px 14px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(148, 163, 184, 0.4)',
+                        background: 'rgba(4, 18, 40, 0.85)',
+                        color: '#e2e8f0',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                    }}
+                >
+                    AR HUD
+                </motion.button>
+                <motion.button
+                    onClick={onTools}
+                    whileHover={reduced ? {} : { scale: 1.04 }}
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '9px 14px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        background: 'rgba(4, 18, 40, 0.85)',
+                        color: '#e2e8f0',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                    }}
+                >
+                    <Sliders size={13} />
+                    ALL TOOLS
+                </motion.button>
+            </footer>
         </div>
     );
 }
