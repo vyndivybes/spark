@@ -371,6 +371,41 @@ app.whenReady().then(async () => {
         return {copied:true};
     });
 
+    let savedNormalBounds = null;
+    let miniBotActive = false;
+
+    ipcMain.on('window-minibot', (_event, enable) => {
+        if (!mainWindow) return;
+        const target = typeof enable === 'boolean' ? enable : !miniBotActive;
+        if (target && !miniBotActive) {
+            if (mainWindow.isMaximized()) mainWindow.unmaximize();
+            savedNormalBounds = mainWindow.getBounds();
+            const { screen } = require('electron');
+            const workArea = screen.getPrimaryDisplay().workArea;
+            const w = 320;
+            const h = 108;
+            mainWindow.setAlwaysOnTop(true, 'floating');
+            mainWindow.setResizable(false);
+            mainWindow.setBounds({
+                x: Math.max(16, workArea.x + workArea.width - w - 24),
+                y: Math.max(16, workArea.y + workArea.height - h - 24),
+                width: w,
+                height: h,
+            });
+            miniBotActive = true;
+        } else if (!target && miniBotActive) {
+            mainWindow.setAlwaysOnTop(false);
+            mainWindow.setResizable(true);
+            if (savedNormalBounds) {
+                mainWindow.setBounds(savedNormalBounds);
+            } else {
+                mainWindow.setSize(1440, 900);
+                mainWindow.center();
+            }
+            miniBotActive = false;
+        }
+    });
+
     ipcMain.on('window-minimize', () => {
         if (mainWindow) mainWindow.minimize();
     });

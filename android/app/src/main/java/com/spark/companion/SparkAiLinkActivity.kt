@@ -89,9 +89,8 @@ class SparkAiLinkActivity : ComponentActivity() {
         }
         root.addView(label("SPARK  /  SIMPLE CONNECT", 24f))
         root.addView(label(
-            "Connect via USB, same Wi-Fi/Hotspot, or Bluetooth Tethering using your PC passcode.\n" +
-            "• USB: leave PC IP blank\n" +
-            "• Wi-Fi / Hotspot / Bluetooth Tether: enter your PC's local IP (e.g. 192.168.1.5)"
+            "Connect via USB, same Wi-Fi/Hotspot, or Bluetooth Tethering using your PC passcode. " +
+            "No API keys are stored on Android."
         ))
         val hostInput = EditText(this).apply {
             hint = "PC IP for Wi-Fi / Hotspot / BT (blank = USB)"

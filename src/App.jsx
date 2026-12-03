@@ -1508,8 +1508,15 @@ function App() {
         }
     };
 
-    const handleMinimize = () => ipcRenderer.send('window-minimize');
-    const handleMaximize = () => ipcRenderer.send('window-maximize');
+    const [isMiniBot, setIsMiniBot] = useState(false);
+    const toggleMiniBot = (nextState) => {
+        const next = typeof nextState === 'boolean' ? nextState : !isMiniBot;
+        setIsMiniBot(next);
+        ipcRenderer?.send('window-minibot', next);
+    };
+    const handleMinimize = () => toggleMiniBot(true);
+    const handleTaskbarMinimize = () => ipcRenderer?.send('window-minimize');
+    const handleMaximize = () => ipcRenderer?.send('window-maximize');
 
     // Close Application - memory is now actively saved to project, no prompt needed
     const handleCloseRequest = () => {
@@ -1797,6 +1804,126 @@ function App() {
 
             <AntigravityBackdrop />
             <EvolutionActivity socket={socket}/>
+
+            {isMiniBot && (
+                <div
+                    role="region"
+                    aria-label="SPARK Floating Glass Bot"
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        zIndex: 9999,
+                        WebkitAppRegion: 'drag',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '12px 16px',
+                        borderRadius: 22,
+                        background:
+                            'linear-gradient(135deg, rgba(6, 24, 52, 0.84), rgba(2, 10, 26, 0.92))',
+                        border: '1.5px solid rgba(56, 189, 248, 0.55)',
+                        backdropFilter: 'blur(36px) saturate(190%)',
+                        boxShadow:
+                            '0 18px 48px rgba(0,0,0,0.75), inset 0 1px 1px rgba(186,230,253,0.35), 0 0 28px rgba(14,165,233,0.35)',
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                        <div
+                            style={{
+                                width: 42,
+                                height: 42,
+                                borderRadius: '50%',
+                                flexShrink: 0,
+                                background:
+                                    'radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7 60%, #0f172a 100%)',
+                                border: '1.5px solid rgba(186,230,253,0.75)',
+                                boxShadow: isMuted
+                                    ? '0 0 14px rgba(56,189,248,0.45)'
+                                    : '0 0 26px rgba(52,211,153,0.85)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: 10,
+                                fontWeight: 800,
+                                color: '#fff',
+                                letterSpacing: '0.08em',
+                            }}
+                        >
+                            AI
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.16em', color: '#f8fafc' }}>
+                                SPARK BOT
+                            </div>
+                            <div
+                                style={{
+                                    fontSize: 10.5,
+                                    color: isMuted ? '#94a3b8' : '#34d399',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
+                                {!socketConnected ? 'Core offline' : isMuted ? 'Mic standby · Ready' : 'Listening live…'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style={{ WebkitAppRegion: 'no-drag', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <button
+                            type="button"
+                            onClick={toggleMute}
+                            title={isMuted ? 'Unmute Mic' : 'Mute Mic'}
+                            style={{
+                                padding: '7px 10px',
+                                borderRadius: 12,
+                                border: '1px solid rgba(56,189,248,0.45)',
+                                background: isMuted ? 'rgba(15,23,42,0.7)' : 'rgba(16,185,129,0.25)',
+                                color: isMuted ? '#bae6fd' : '#34d399',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            {isMuted ? 'MIC' : 'LIVE'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => toggleMiniBot(false)}
+                            title="Expand full SPARK cockpit"
+                            style={{
+                                padding: '7px 10px',
+                                borderRadius: 12,
+                                border: '1px solid rgba(56,189,248,0.6)',
+                                background: 'rgba(14,165,233,0.28)',
+                                color: '#fff',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            EXPAND
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleTaskbarMinimize}
+                            title="Hide to Windows Taskbar"
+                            style={{
+                                padding: '6px 8px',
+                                borderRadius: 10,
+                                border: '1px solid rgba(148,163,184,0.25)',
+                                background: 'transparent',
+                                color: '#94a3b8',
+                                fontSize: 11,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            _
+                        </button>
+                    </div>
+                </div>
+            )}
             {/* --- PREMIUM UI LAYER --- */}
 
             {/* --- PREMIUM UI LAYER --- */}
@@ -1877,8 +2004,23 @@ function App() {
                 <div className="cockpit-navigation" style={{WebkitAppRegion:'no-drag'}}>
                     {isAuthenticated&&!isLockScreenVisible&&<button type="button" className="spark-launch-button"
                         onClick={()=>setShowCockpitNodes(true)}><Search size={14}/>Brain Nodes</button>}
-                    <details className="cockpit-launcher"><summary>Tools <span>⌄</span></summary>
-                <nav onClick={event=>{if(event.target.closest('button')) event.currentTarget.closest('details').open=false;}} aria-label="Spark navigation" className="spark-nav-actions flex items-center gap-1.5 pr-2" style={{ WebkitAppRegion: 'no-drag' }}>
+                    <details className="cockpit-launcher"><summary>Command Deck <span>⌄</span></summary>
+                <nav onClick={event=>{if(event.target.closest('button')) event.currentTarget.closest('details').open=false;}} aria-label="Spark navigation" className="spark-nav-actions flex flex-wrap items-center gap-1.5 pr-2" style={{ WebkitAppRegion: 'no-drag', maxWidth: 360 }}>
+                    <button type="button" onClick={() => openExperience('holo')} className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-900/40">
+                        <Hand size={14} /> HOLO 3D + Hands
+                    </button>
+                    <button type="button" onClick={() => openExperience('whatsapp')} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        WhatsApp Live
+                    </button>
+                    <button type="button" onClick={() => { setWorkspaceNavigation({ screen: 'Integrations', ts: Date.now() }); setShowWorkspace(true); }} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        Telegram Bot
+                    </button>
+                    <button type="button" onClick={() => openExperience('brain')} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        3D Brain Atlas
+                    </button>
+                    <button type="button" onClick={() => openExperience('obsidian')} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        Obsidian Vault
+                    </button>
                     <button
                         type="button"
                         onClick={()=>setShowExperiences(open=>!open)}
@@ -1887,19 +2029,7 @@ function App() {
                         className="spark-launch-button"
                         title="Apps and integrations"
                     >
-                        <Hand size={14} /> Experience Deck
-                    </button>
-                    <button type="button"
-                        onClick={() => {
-                            setShowSystems(open => !open);
-                            setShowSettings(false);
-                            setSystemsNotice('');
-                        }}
-                        aria-expanded={showSystems}
-                        aria-controls="spark-systems-panel"
-                        className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
-                        title="System status and export">
-                        <Activity size={14}/> Systems
+                        <Hand size={14} /> VAOS / VYNDI / VEDM
                     </button>
                     <button type="button"
                         onClick={() => {
@@ -1912,6 +2042,18 @@ function App() {
                         className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
                         title="Phone & watch activity">
                         <Activity size={14}/> PHONE / WATCH
+                    </button>
+                    <button type="button"
+                        onClick={() => {
+                            setShowSystems(open => !open);
+                            setShowSettings(false);
+                            setSystemsNotice('');
+                        }}
+                        aria-expanded={showSystems}
+                        aria-controls="spark-systems-panel"
+                        className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
+                        title="System status and export">
+                        <Activity size={14}/> Systems
                     </button>
                     <button type="button" onClick={() => {
                             setShowReaAudit(v => !v);
@@ -1939,7 +2081,24 @@ function App() {
                         title="Focus timer">
                         <Timer size={14}/> FOCUS
                     </button>
-
+                    <button type="button" onClick={() => setIsHandTrackingEnabled(v => !v)} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        Hand Tracking {isHandTrackingEnabled ? 'ON' : 'OFF'}
+                    </button>
+                    <button type="button" onClick={() => setShowCadWindow(v => !v)} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        3D CAD
+                    </button>
+                    <button type="button" onClick={() => { if (!showBrowserWindow) setBrowserData({ image: null, logs: [] }); setShowBrowserWindow(v => !v); }} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        Browser
+                    </button>
+                    <button type="button" onClick={toggleKasaWindow} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        Smart Lights
+                    </button>
+                    <button type="button" onClick={togglePrinterWindow} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        3D Printers
+                    </button>
+                    <button type="button" onClick={() => setShowSettings(v => !v)} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        Settings
+                    </button>
                 </nav>                    </details>
                     <button type="button"
                         onClick={() => {
@@ -1983,6 +2142,9 @@ function App() {
                 requestedNavigation={workspaceNavigation}
                 messages={messages} muted={isMuted} onCockpit={() => {setShowWorkspace(false);setVoiceRequested(true);}}
                 onSettings={() => {setShowWorkspace(false); setShowSettings(true);}} onExperiences={() => setShowExperiences(true)}
+                onMiniBot={() => toggleMiniBot(true)}
+                onOpenExperience={openExperience}
+                onOpenPortal={(req) => ipcRenderer?.invoke('spark:jarvis', req)}
                 onUtility={name => {setShowWorkspace(false); if(name === 'Focus timer') setShowFocus(true); if(name === 'Phone / watch') setShowPhoneWatch(true); if(name === 'REA audit') setShowReaAudit(true);}}
                 onRefresh={() => socket.emit('get_diagnostics')}/>}
             <ReaWorkflowBridge socket={socket}/>

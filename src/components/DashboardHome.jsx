@@ -3,19 +3,27 @@ import { motion, useReducedMotion } from 'framer-motion';
 import {
     Activity,
     AudioLines,
+    ChevronDown,
     Cpu,
+    ExternalLink,
     HelpCircle,
     Mic,
     MicOff,
+    Minimize2,
     Power,
     ShieldCheck,
     Sliders,
+    Smartphone,
     Volume2,
+    Watch,
 } from 'lucide-react';
-import { mountScrollCraft } from '../motion/scrollCraft.mjs';
+import ThreeReactorCore from './ThreeReactorCore';
 
 const pctNum = (value) =>
     typeof value === 'number' && Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 0;
+
+const percentage = (value) =>
+    typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(0)}%` : '—';
 
 const senderName = (sender) =>
     ['user', 'User', 'You'].includes(sender)
@@ -24,66 +32,47 @@ const senderName = (sender) =>
             ? 'SPARK'
             : sender || 'SPARK';
 
-const hudPanel = {
+const glassPod = {
     position: 'relative',
-    background: 'linear-gradient(155deg, rgba(4, 22, 48, 0.72), rgba(2, 9, 24, 0.86))',
-    border: '1px solid rgba(56, 189, 248, 0.48)',
-    clipPath: 'polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)',
+    background: 'linear-gradient(150deg, rgba(6, 24, 52, 0.72), rgba(2, 10, 26, 0.88))',
+    border: '1px solid rgba(56, 189, 248, 0.44)',
+    borderRadius: 14,
     padding: '10px 12px',
-    backdropFilter: 'blur(20px)',
-    boxShadow: '0 0 30px rgba(14, 165, 233, 0.18), inset 0 0 22px rgba(56, 189, 248, 0.09)',
-};
-
-const hudTitle = {
-    fontSize: 9.5,
-    letterSpacing: '0.24em',
-    textTransform: 'uppercase',
-    color: '#38bdf8',
-    fontWeight: 700,
-    marginBottom: 8,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottom: '1px solid rgba(56, 189, 248, 0.25)',
-    paddingBottom: 4,
+    backdropFilter: 'blur(24px) saturate(160%)',
+    boxShadow: '0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(186, 230, 253, 0.22)',
 };
 
 const SKILLS_CATALOG = [
     {
         id: 'rea_audit',
         name: 'REA Audit',
-        voice: '"Scan REA reports" or open Tools → REA Audit',
-        guide: 'Scans local repository analysis JSON reports and screens third-party licenses safely without running untrusted code.',
+        voice: '"Scan REA reports" or click Open',
+        guide: 'Scans local repository analysis JSON reports and screens licenses safely.',
+        util: 'REA audit',
     },
     {
         id: 'cli_ollama',
         name: 'CLI-Anything',
         voice: '"Check Ollama status" or "List local models"',
-        guide: 'Runs verified local Ollama CLI commands with deterministic SQLite receipts and zero shell injection.',
+        guide: 'Runs verified local Ollama CLI commands with SQLite receipts.',
     },
     {
         id: 'hermes_agent',
         name: 'Hermes Agent',
         voice: '"Run Hermes health check" or "Hermes execution status"',
-        guide: 'Delegates local autonomous tasks to Hermes over MCP/ACP with bounded execution and status tracking.',
+        guide: 'Delegates local autonomous tasks to Hermes over MCP/ACP.',
     },
     {
         id: 'presenter',
         name: 'Presenter',
         voice: '"Start presenter", "Scroll smoothly", "Pause presenter"',
-        guide: 'Hands-free voice scrolling and navigation for webpages and documents.',
+        guide: 'Hands-free voice scrolling and navigation for webpages.',
     },
     {
         id: 'chrome_permit',
         name: 'Personal Chrome',
-        voice: '"Count my personal Chrome tabs" or "List isolated Chrome tabs"',
-        guide: 'Accesses your personal Chrome only with a single-use owner permit; isolated Chrome works anytime.',
-    },
-    {
-        id: 'security_audit',
-        name: 'Security & Review',
-        voice: '"Report cognitive intelligence" or open Missions',
-        guide: 'Runs sandboxed security audits, governed code review, and verified learning reports.',
+        voice: '"Count my personal Chrome tabs"',
+        guide: 'Single-use owner-permitted personal Chrome inspection.',
     },
 ];
 
@@ -107,32 +96,35 @@ const INITIAL_BRIDGES = {
     autonomy: { label: 'Autonomy', enabled: true },
 };
 
-function RadialGauge({ label, value }) {
-    const r = 24;
+function RadialGauge({ label, value, display }) {
+    const r = 20;
     const c = 2 * Math.PI * r;
     const offset = c - (value / 100) * c;
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-            <svg width="62" height="62" viewBox="0 0 62 62">
-                <circle cx="31" cy="31" r={r} fill="none" stroke="rgba(56,189,248,0.16)" strokeWidth="5" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <svg width="48" height="48" viewBox="0 0 48 48">
+                <circle cx="24" cy="24" r={r} fill="none" stroke="rgba(56,189,248,0.16)" strokeWidth="4" />
                 <circle
-                    cx="31"
-                    cy="31"
+                    cx="24"
+                    cy="24"
                     r={r}
                     fill="none"
                     stroke="#38bdf8"
-                    strokeWidth="5"
+                    strokeWidth="4"
                     strokeLinecap="round"
                     strokeDasharray={c}
                     strokeDashoffset={offset}
-                    transform="rotate(-90 31 31)"
-                    style={{ filter: 'drop-shadow(0 0 6px #38bdf8)' }}
+                    transform="rotate(-90 24 24)"
+                    style={{ filter: 'drop-shadow(0 0 5px #38bdf8)' }}
                 />
-                <text x="31" y="35" textAnchor="middle" fill="#f8fafc" fontSize="12" fontWeight="700" fontFamily="monospace">
-                    {value}%
+                <text x="24" y="28" textAnchor="middle" fill="#f8fafc" fontSize="10" fontWeight="700" fontFamily="monospace">
+                    {display}
                 </text>
             </svg>
-            <span style={{ fontSize: 9, letterSpacing: '0.16em', color: '#94a3b8' }}>{label}</span>
+            <div>
+                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.14em', color: '#bae6fd' }}>{label}</div>
+                <div style={{ fontSize: 10, color: '#64748b' }}>{display === '—' ? 'Connect core for readings' : 'Live'}</div>
+            </div>
         </div>
     );
 }
@@ -143,19 +135,23 @@ export default function DashboardHome({
     connected,
     ready,
     diagnostics,
-    messages,
+    messages = [],
     muted,
-    scrollRef,
+    navigate,
     onCockpit,
     onTools,
+    onUtility,
+    onSettings,
+    onMiniBot,
+    onOpenExperience,
+    onOpenPortal,
 }) {
     const reduced = useReducedMotion();
-    const motionRoot = useRef(null);
     const [now, setNow] = useState(() => new Date());
+    const [tilt, setTilt] = useState({ x: 0, y: 0 });
+    const [leftOpen, setLeftOpen] = useState('comms'); // 'comms' | 'phone'
+    const [rightOpen, setRightOpen] = useState('spatial'); // 'spatial' | 'skills' | 'repos'
     const [bridges, setBridges] = useState(INITIAL_BRIDGES);
-    const [activeSkills, setActiveSkills] = useState(() =>
-        Object.fromEntries(SKILLS_CATALOG.map((s) => [s.id, true]))
-    );
     const [selectedSkill, setSelectedSkill] = useState(null);
 
     useEffect(() => {
@@ -164,19 +160,11 @@ export default function DashboardHome({
     }, []);
 
     useEffect(() => {
-        if (!motionRoot.current || !scrollRef?.current) return undefined;
-        const craft = mountScrollCraft(motionRoot.current, scrollRef.current);
-        return () => craft.destroy();
-    }, [scrollRef]);
-
-    useEffect(() => {
         if (!connected) return;
         fetch('http://127.0.0.1:8000/bridges/status')
             .then((r) => (r.ok ? r.json() : null))
             .then((data) => {
-                if (data?.ok && data.bridges) {
-                    setBridges((prev) => ({ ...prev, ...data.bridges }));
-                }
+                if (data?.ok && data.bridges) setBridges((prev) => ({ ...prev, ...data.bridges }));
             })
             .catch(() => {});
     }, [connected]);
@@ -191,105 +179,167 @@ export default function DashboardHome({
                 body: JSON.stringify({ id, enabled: next }),
             });
             const data = await res.json();
-            if (data?.ok && data.bridges) {
-                setBridges((prev) => ({ ...prev, ...data.bridges }));
-            }
+            if (data?.ok && data.bridges) setBridges((prev) => ({ ...prev, ...data.bridges }));
         } catch {
-            // Keep optimistic toggle while backend reconnects
+            // Optimistic fallback
         }
     };
 
-    const toggleSkill = (skill) => {
-        setActiveSkills((prev) => ({ ...prev, [skill.id]: !prev[skill.id] }));
-        setSelectedSkill(skill);
+    const launchExp = (name) => {
+        if (onOpenExperience) onOpenExperience(name);
+        else window.sparkElectron?.invoke('spark:open-experience', name).catch(() => {});
+    };
+
+    const launchPortal = (req) => {
+        if (onOpenPortal) onOpenPortal(req);
+        else window.sparkElectron?.invoke('spark:jarvis', req).catch(() => {});
     };
 
     const speakGuide = (skill) => {
         try {
             if (typeof window !== 'undefined' && window.speechSynthesis) {
                 window.speechSynthesis.cancel();
-                const utter = new SpeechSynthesisUtterance(
-                    `${skill.name}. ${skill.guide} Say ${skill.voice}`
-                );
-                window.speechSynthesis.speak(utter);
+                window.speechSynthesis.speak(new SpeechSynthesisUtterance(`${skill.name}. ${skill.guide} Say ${skill.voice}`));
             }
         } catch {
-            // Ignore if speechSynthesis unavailable
+            // Ignore
         }
     };
 
-    const host = diagnostics?.host || {};
-    const cpuPct = connected ? pctNum(host.cpu_percent) : 0;
-    const ramPct = connected ? pctNum(host.ram_percent) : 0;
+    const host = connected ? diagnostics?.host || {} : {};
+    const cpuVal = connected ? pctNum(host.cpu_percent) : 0;
+    const ramVal = connected ? pctNum(host.ram_percent) : 0;
+    const cpuText = connected ? percentage(host.cpu_percent) : '—';
+    const ramText = connected ? percentage(host.ram_percent) : '—';
     const graphCount = brainGraph?.totalNodes ?? brainGraph?.nodes?.length;
-    const provider = diagnostics?.ai_provider || (ready ? 'NEURAL READY' : 'STANDBY');
-    const latest = messages?.length ? messages[messages.length - 1] : null;
-
-    const commsIds = ['whatsapp', 'telegram', 'signal', 'gmail', 'gdrive'];
-    const knowledgeIds = ['graphify', 'graphiti', 'obsidian', 'langgraph', 'llm_wiki'];
-    const enterpriseIds = ['vaos', 'vyndi_os', 'vedm', 'holo_files', 'brain_graph', 'pc_optimization', 'autonomy'];
+    const graphCountLabel = brainGraph?.kind === 'graphify' ? ' code graph nodes' : ' records in view';
+    const provider = connected ? diagnostics?.ai_provider || (ready ? 'NEURAL READY' : 'IDLE') : 'No backend connection';
+    const latest = messages.length ? messages[messages.length - 1] : null;
 
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
 
-    const renderSwitchGrid = (ids, cols = 2) => (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 5 }}>
-            {ids.map((id) => {
-                const item = bridges[id];
-                if (!item) return null;
-                return (
+    const renderActionRow = (id, openLabel, onOpen) => {
+        const item = bridges[id];
+        if (!item) return null;
+        return (
+            <div
+                key={id}
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 6,
+                    padding: '5px 8px',
+                    borderRadius: 8,
+                    background: 'rgba(8, 22, 46, 0.72)',
+                    border: item.enabled ? '1px solid rgba(56,189,248,0.3)' : '1px solid rgba(248,113,113,0.3)',
+                }}
+            >
+                <span style={{ fontSize: 11, color: '#f1f5f9', fontWeight: 500 }}>{item.label}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    {onOpen && (
+                        <button
+                            type="button"
+                            onClick={onOpen}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
+                                padding: '2px 7px',
+                                borderRadius: 5,
+                                border: '1px solid rgba(56,189,248,0.45)',
+                                background: 'rgba(14,165,233,0.18)',
+                                color: '#7dd3fc',
+                                fontSize: 10,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            {openLabel}
+                            <ExternalLink size={10} />
+                        </button>
+                    )}
                     <button
-                        key={id}
+                        type="button"
                         onClick={() => toggleBridge(id)}
+                        title="Kill switch toggle"
                         style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '5px 8px',
+                            padding: '2px 6px',
                             borderRadius: 5,
-                            border: item.enabled
-                                ? '1px solid rgba(56, 189, 248, 0.45)'
-                                : '1px solid rgba(248, 113, 113, 0.42)',
-                            background: item.enabled
-                                ? 'rgba(14, 165, 233, 0.14)'
-                                : 'rgba(239, 68, 68, 0.12)',
-                            color: '#f8fafc',
-                            fontSize: 10.5,
+                            border: 'none',
+                            background: item.enabled ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.22)',
+                            color: item.enabled ? '#34d399' : '#f87171',
+                            fontSize: 9.5,
+                            fontWeight: 700,
                             cursor: 'pointer',
                         }}
                     >
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {item.label}
-                        </span>
-                        <span style={{ color: item.enabled ? '#34d399' : '#f87171', fontWeight: 700, fontSize: 9 }}>
-                            {item.enabled ? 'ON' : 'OFF'}
-                        </span>
+                        {item.enabled ? 'ON' : 'KILL'}
                     </button>
-                );
-            })}
-        </div>
-    );
+                </div>
+            </div>
+        );
+    };
 
-    const waveBars = [14, 28, 42, 22, 54, 34, 62, 46, 30, 58, 40, 24, 50, 32, 18, 36, 20];
+    const accordionHeader = (title, icon, isOpen, onToggle) => (
+        <button
+            type="button"
+            onClick={onToggle}
+            style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: isOpen ? '1px solid rgba(56,189,248,0.22)' : 'none',
+                padding: isOpen ? '0 0 6px' : '0',
+                marginBottom: isOpen ? 8 : 0,
+                color: '#38bdf8',
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: '0.2em',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+            }}
+        >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                {icon}
+                {title}
+            </span>
+            <ChevronDown
+                size={14}
+                style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }}
+            />
+        </button>
+    );
 
     return (
         <div
-            ref={motionRoot}
             className="sd-home"
+            onPointerMove={(e) => {
+                if (reduced) return;
+                const nx = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+                const ny = (e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
+                setTilt({ x: -ny * 4, y: nx * 5 });
+            }}
             style={{
                 position: 'relative',
-                minHeight: 'calc(100vh - 58px)',
+                flex: 1,
+                height: '100%',
+                maxHeight: 'calc(100vh - 76px)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                padding: '10px 18px 14px',
-                gap: 10,
+                padding: '8px 14px 10px',
+                borderRadius: 18,
                 overflow: 'hidden',
                 background:
-                    'radial-gradient(circle at 50% 46%, rgba(14, 165, 233, 0.3), rgba(5, 18, 42, 0.94) 48%, #01040c 100%)',
+                    'radial-gradient(circle at 50% 48%, rgba(14, 165, 233, 0.26), rgba(4, 14, 34, 0.95) 52%, #01040d 100%)',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
+                boxShadow: 'inset 0 0 60px rgba(14, 165, 233, 0.12)',
             }}
         >
-            {/* Holographic Perspective Grid */}
+            {/* Subtle Spatial Perspective Grid */}
             <div
                 aria-hidden="true"
                 style={{
@@ -297,234 +347,290 @@ export default function DashboardHome({
                     inset: 0,
                     pointerEvents: 'none',
                     backgroundImage:
-                        'linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px)',
-                    backgroundSize: '34px 34px',
-                    maskImage: 'radial-gradient(circle at 50% 50%, black 34%, transparent 84%)',
+                        'linear-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.055) 1px, transparent 1px)',
+                    backgroundSize: '36px 36px',
+                    maskImage: 'radial-gradient(circle at 50% 50%, black 30%, transparent 82%)',
                 }}
             />
 
-            {/* TOP BEVELED JARVIS VISOR */}
+            {/* COMPACT TOP VISOR BAR */}
             <header
-                aria-label="JARVIS Visor"
                 style={{
                     position: 'relative',
                     zIndex: 2,
-                    display: 'grid',
-                    gridTemplateColumns: '1fr auto 1fr',
+                    display: 'flex',
                     alignItems: 'center',
-                    padding: '6px 20px',
-                    clipPath: 'polygon(18px 0, calc(100% - 18px) 0, 100% 100%, 0 100%)',
-                    background: 'rgba(2, 14, 34, 0.88)',
-                    borderBottom: '1px solid rgba(56, 189, 248, 0.55)',
-                    boxShadow: '0 4px 24px rgba(14, 165, 233, 0.22)',
+                    justifyContent: 'space-between',
+                    padding: '5px 16px',
+                    borderRadius: 12,
+                    background: 'rgba(3, 12, 28, 0.78)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    backdropFilter: 'blur(18px)',
                 }}
             >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: muted ? '#94a3b8' : '#34d399' }}>
+                    {muted ? <MicOff size={13} /> : <Mic size={13} />}
+                    <strong>{muted ? 'MIC MUTED' : 'VOICE ACTIVE'}</strong>
+                </span>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                    <span style={{ fontSize: 10, letterSpacing: '0.32em', color: '#38bdf8', fontWeight: 700 }}>SPARK 2.0</span>
+                    <strong style={{ fontSize: 17, fontFamily: 'monospace', color: '#f8fafc' }}>{timeStr}</strong>
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: muted ? '#94a3b8' : '#34d399' }}>
-                        {muted ? <MicOff size={14} /> : <Mic size={14} />}
-                        <strong>{muted ? 'VOICE STANDBY' : 'VOICE ACTIVE'}</strong>
-                    </span>
-                </div>
-
-                <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 10, letterSpacing: '0.38em', color: '#38bdf8', fontWeight: 700 }}>
-                        SPARK 2.0
-                    </div>
-                    <div style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', fontFamily: 'monospace', lineHeight: 1.05, textShadow: '0 0 14px rgba(56,189,248,0.65)' }}>
-                        {timeStr}
-                    </div>
-                    <div style={{ fontSize: 9, letterSpacing: '0.2em', color: '#7dd3fc' }}>{dateStr}</div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 11 }}>
                     <span
                         style={{
-                            width: 8,
-                            height: 8,
+                            width: 7,
+                            height: 7,
                             borderRadius: '50%',
                             background: connected ? '#38bdf8' : '#f87171',
-                            boxShadow: connected ? '0 0 14px #38bdf8' : 'none',
+                            boxShadow: connected ? '0 0 10px #38bdf8' : 'none',
                         }}
                     />
-                    <span style={{ color: '#e0f2fe', fontFamily: 'monospace', textTransform: 'uppercase' }}>{provider}</span>
+                    <span style={{ color: '#bae6fd', fontFamily: 'monospace' }}>{provider}</span>
                 </div>
             </header>
 
-            {/* 3-COLUMN LUMINOUS ARC-REACTOR HUD */}
-            <main
+            {/* 3-COLUMN PARALLAX STAGE (ZERO SCROLL, ACCORDION PODS) */}
+            <div
                 style={{
                     position: 'relative',
                     zIndex: 2,
+                    flex: 1,
+                    minHeight: 0,
                     display: 'grid',
-                    gridTemplateColumns: 'minmax(240px, 300px) minmax(300px, 1fr) minmax(240px, 300px)',
+                    gridTemplateColumns: 'minmax(255px, 310px) minmax(280px, 1fr) minmax(255px, 310px)',
                     alignItems: 'center',
                     gap: 14,
-                    flex: 1,
+                    margin: '6px 0',
                 }}
             >
-                {/* LEFT HUD WING */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <section style={hudPanel} aria-label="System Telemetry">
-                        <div style={hudTitle}>
-                            <span>SYSTEM DIAGNOSTICS</span>
-                            <Activity size={12} />
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', padding: '2px 0 6px' }}>
-                            <RadialGauge label="CPU" value={cpuPct} />
-                            <RadialGauge label="RAM" value={ramPct} />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 10, color: '#7dd3fc' }}>
-                            <ShieldCheck size={12} color="#34d399" />
-                            <span>
-                                {typeof graphCount === 'number'
-                                    ? `${graphCount.toLocaleString()} neural nodes online`
-                                    : brainError || 'Local-first privacy active'}
+                {/* LEFT PARALLAX WING */}
+                <div
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                        transform: reduced ? 'none' : `perspective(1000px) rotateY(${tilt.y * 0.9}deg) rotateX(${tilt.x * 0.7}deg)`,
+                        transition: 'transform 0.12s ease-out',
+                    }}
+                >
+                    {/* Telemetry Pod */}
+                    <section style={glassPod} aria-label="Runtime readings">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                            <span style={{ fontSize: 10, letterSpacing: '0.2em', color: '#38bdf8', fontWeight: 700 }}>
+                                SYSTEM VITALS
+                            </span>
+                            <span style={{ fontSize: 10, color: connected ? '#34d399' : '#94a3b8' }}>
+                                {connected ? 'Core Online' : 'No backend connection'}
                             </span>
                         </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                            <RadialGauge label="CPU" value={cpuVal} display={cpuText} />
+                            <RadialGauge label="RAM" value={ramVal} display={ramText} />
+                        </div>
+                        <div style={{ marginTop: 6, fontSize: 10.5, color: '#94a3b8', display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <ShieldCheck size={12} color="#34d399" />
+                            <strong>
+                                {typeof graphCount === 'number' ? graphCount.toLocaleString() : '—'}
+                                <small>{graphCountLabel}</small>
+                            </strong>
+                            <span style={{ display: 'none' }}>{brainGraph ? 'LOCAL KNOWLEDGE' : brainError || ''}</span>
+                        </div>
                     </section>
 
-                    <section style={hudPanel} aria-label="Communications">
-                        <div style={hudTitle}>
-                            <span>COMMUNICATIONS</span>
-                            <Power size={12} />
-                        </div>
-                        {renderSwitchGrid(commsIds, 2)}
+                    {/* Accordion 1: Messaging & Cloud (WhatsApp, Telegram, Gmail, Drive, Signal) */}
+                    <section style={glassPod} aria-label="Messaging and accounts">
+                        {accordionHeader(
+                            'WhatsApp · Telegram · Mail',
+                            <Power size={12} />,
+                            leftOpen === 'comms',
+                            () => setLeftOpen(leftOpen === 'comms' ? 'phone' : 'comms')
+                        )}
+                        {leftOpen === 'comms' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                {renderActionRow('whatsapp', 'Open Chat', () => launchExp('whatsapp'))}
+                                {renderActionRow('telegram', 'Pair Bot', () => navigate?.('Integrations'))}
+                                {renderActionRow('gmail', 'Sync', () => navigate?.('Connections'))}
+                                {renderActionRow('gdrive', 'Sync', () => navigate?.('Connections'))}
+                                {renderActionRow('signal', null, null)}
+                            </div>
+                        )}
                     </section>
 
-                    <section style={hudPanel} aria-label="Knowledge & Graphs">
-                        <div style={hudTitle}>
-                            <span>KNOWLEDGE &amp; GRAPHS</span>
-                            <Cpu size={12} />
-                        </div>
-                        {renderSwitchGrid(knowledgeIds, 2)}
+                    {/* Accordion 2: Phone (Live Share) & Watch */}
+                    <section style={glassPod} aria-label="Phone and watch connectivity">
+                        {accordionHeader(
+                            'Phone Live Share & Watch',
+                            <Smartphone size={12} />,
+                            leftOpen === 'phone',
+                            () => setLeftOpen(leftOpen === 'phone' ? 'comms' : 'phone')
+                        )}
+                        {leftOpen === 'phone' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                <button
+                                    type="button"
+                                    onClick={() => onUtility?.('Phone / watch')}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        padding: '8px 10px',
+                                        borderRadius: 9,
+                                        border: '1px solid rgba(56,189,248,0.45)',
+                                        background: 'rgba(14,165,233,0.16)',
+                                        color: '#f8fafc',
+                                        fontSize: 11,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <span>Phone Link (USB / Wi-Fi / BT Passcode)</span>
+                                    <strong style={{ color: '#38bdf8' }}>PAIR →</strong>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onUtility?.('Phone / watch')}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        padding: '8px 10px',
+                                        borderRadius: 9,
+                                        border: '1px solid rgba(52,211,153,0.4)',
+                                        background: 'rgba(16,185,129,0.13)',
+                                        color: '#f8fafc',
+                                        fontSize: 11,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                        <Watch size={13} color="#34d399" />
+                                        Garmin / Watch Health Sync
+                                    </span>
+                                    <strong style={{ color: '#34d399' }}>OPEN →</strong>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={onCockpit}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        padding: '7px 10px',
+                                        borderRadius: 9,
+                                        border: '1px solid rgba(148,163,184,0.3)',
+                                        background: 'rgba(15,23,42,0.65)',
+                                        color: '#e2e8f0',
+                                        fontSize: 11,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <span>Live Camera &amp; Hand Stream</span>
+                                    <strong style={{ color: '#7dd3fc' }}>WORKBENCH →</strong>
+                                </button>
+                            </div>
+                        )}
                     </section>
                 </div>
 
-                {/* CENTER LUMINOUS ARC-REACTOR CORE */}
+                {/* CENTER THREE.JS 3D REACTOR STAGE */}
                 <section
-                    aria-label="SPARK AI Core"
+                    aria-labelledby="sd-hero-title"
                     style={{
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 12,
+                        gap: 6,
                     }}
                 >
-                    <div style={{ position: 'relative', width: 250, height: 250, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <motion.svg
-                            width="250"
-                            height="250"
-                            viewBox="0 0 250 250"
-                            style={{ position: 'absolute', inset: 0 }}
-                            animate={reduced ? {} : { rotate: 360 }}
-                            transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <ThreeReactorCore connected={connected} ready={ready} reduced={reduced} />
+                        <div
+                            style={{
+                                position: 'absolute',
+                                pointerEvents: 'none',
+                                textAlign: 'center',
+                                textShadow: '0 0 22px rgba(56,189,248,0.95)',
+                            }}
                         >
-                            <circle cx="125" cy="125" r="118" fill="none" stroke="rgba(56,189,248,0.4)" strokeWidth="1.5" strokeDasharray="10 8" />
-                            <circle cx="125" cy="125" r="102" fill="none" stroke="rgba(14,165,233,0.75)" strokeWidth="3" strokeDasharray="48 16 14 16" style={{ filter: 'drop-shadow(0 0 10px #38bdf8)' }} />
-                        </motion.svg>
-                        <motion.svg
-                            width="250"
-                            height="250"
-                            viewBox="0 0 250 250"
-                            style={{ position: 'absolute', inset: 0 }}
-                            animate={reduced ? {} : { rotate: -360 }}
-                            transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
-                        >
-                            <circle cx="125" cy="125" r="84" fill="none" stroke="rgba(125,211,252,0.7)" strokeWidth="2" strokeDasharray="24 12" />
-                            <circle cx="125" cy="125" r="68" fill="rgba(14,165,233,0.12)" stroke="rgba(56,189,248,0.85)" strokeWidth="2.5" style={{ filter: 'drop-shadow(0 0 16px #38bdf8)' }} />
-                        </motion.svg>
-                        <div style={{ position: 'relative', textAlign: 'center', zIndex: 2 }}>
-                            <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.24em', color: '#f8fafc', textShadow: '0 0 18px #38bdf8' }}>
+                            <h1
+                                id="sd-hero-title"
+                                style={{
+                                    margin: 0,
+                                    fontSize: 20,
+                                    fontWeight: 800,
+                                    letterSpacing: '0.28em',
+                                    color: '#ffffff',
+                                }}
+                            >
                                 SPARK
-                            </div>
-                            <div style={{ fontSize: 10, letterSpacing: '0.26em', color: '#7dd3fc', marginTop: 2 }}>
-                                {connected ? 'AI CORE ONLINE' : 'CORE STANDBY'}
+                            </h1>
+                            <div style={{ fontSize: 9, letterSpacing: '0.24em', color: '#bae6fd', marginTop: 2 }}>
+                                {ready ? 'NEURAL ONLINE' : connected ? 'CORE READY' : 'STANDBY'}
                             </div>
                         </div>
                     </div>
 
-                    {/* Live Voice Waveform Strip */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 3, height: 28 }}>
-                        {waveBars.map((h, i) => (
-                            <motion.span
-                                key={i}
-                                animate={reduced ? {} : { height: [h * 0.35, h * 0.55, h * 0.25, h * 0.45] }}
-                                transition={{ duration: 1.4 + (i % 4) * 0.25, repeat: Infinity, ease: 'easeInOut' }}
-                                style={{
-                                    width: 3,
-                                    height: h * 0.4,
-                                    borderRadius: 99,
-                                    background: 'linear-gradient(180deg, #7dd3fc, #0284c7)',
-                                    boxShadow: '0 0 8px rgba(56,189,248,0.8)',
-                                }}
-                            />
-                        ))}
-                    </div>
-
-                    {selectedSkill && (
-                        <div
-                            style={{
-                                ...hudPanel,
-                                maxWidth: 420,
-                                width: '100%',
-                                padding: '9px 12px',
-                                borderColor: 'rgba(52, 211, 153, 0.55)',
-                            }}
-                        >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                                <strong style={{ fontSize: 11, color: '#38bdf8' }}>
-                                    {selectedSkill.name} — {activeSkills[selectedSkill.id] ? 'ACTIVE' : 'PAUSED'}
-                                </strong>
-                                <div style={{ display: 'flex', gap: 6 }}>
+                    {selectedSkill ? (
+                        <div style={{ ...glassPod, maxWidth: 400, width: '100%', padding: '8px 12px', borderColor: 'rgba(52,211,153,0.55)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                                <strong style={{ fontSize: 11, color: '#38bdf8' }}>{selectedSkill.name}</strong>
+                                <div style={{ display: 'flex', gap: 5 }}>
                                     <button
+                                        type="button"
                                         onClick={() => speakGuide(selectedSkill)}
                                         style={{
                                             display: 'inline-flex',
                                             alignItems: 'center',
                                             gap: 4,
-                                            padding: '2px 8px',
+                                            padding: '2px 7px',
                                             borderRadius: 5,
-                                            border: '1px solid rgba(56, 189, 248, 0.5)',
-                                            background: 'rgba(14, 165, 233, 0.2)',
+                                            border: '1px solid rgba(56,189,248,0.5)',
+                                            background: 'rgba(14,165,233,0.2)',
                                             color: '#e0f2fe',
                                             fontSize: 10,
                                             cursor: 'pointer',
                                         }}
                                     >
                                         <Volume2 size={11} />
-                                        Speak Guide
+                                        Speak
                                     </button>
+                                    {selectedSkill.util && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onUtility?.(selectedSkill.util)}
+                                            style={{
+                                                padding: '2px 7px',
+                                                borderRadius: 5,
+                                                border: '1px solid rgba(52,211,153,0.5)',
+                                                background: 'rgba(16,185,129,0.2)',
+                                                color: '#6ee7b7',
+                                                fontSize: 10,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            Open
+                                        </button>
+                                    )}
                                     <button
+                                        type="button"
                                         onClick={() => setSelectedSkill(null)}
-                                        style={{
-                                            padding: '2px 6px',
-                                            borderRadius: 5,
-                                            border: '1px solid rgba(148, 163, 184, 0.3)',
-                                            background: 'transparent',
-                                            color: '#94a3b8',
-                                            fontSize: 10,
-                                            cursor: 'pointer',
-                                        }}
+                                        style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 11 }}
                                     >
                                         ✕
                                     </button>
                                 </div>
                             </div>
-                            <p style={{ margin: '0 0 3px', fontSize: 10.5, color: '#cbd5e1' }}>{selectedSkill.guide}</p>
-                            <div style={{ fontSize: 10.5, color: '#34d399' }}>
-                                <strong>Say:</strong> {selectedSkill.voice}
-                            </div>
+                            <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>{selectedSkill.guide}</div>
+                            <div style={{ fontSize: 10.5, color: '#34d399', marginTop: 2 }}>Say: {selectedSkill.voice}</div>
                         </div>
-                    )}
-
-                    {latest && !selectedSkill && (
+                    ) : latest ? (
                         <div
                             style={{
-                                maxWidth: 400,
+                                maxWidth: 420,
                                 padding: '5px 14px',
                                 borderRadius: 999,
-                                background: 'rgba(4, 18, 40, 0.8)',
+                                background: 'rgba(4, 18, 40, 0.78)',
                                 border: '1px solid rgba(56, 189, 248, 0.3)',
                                 fontSize: 11,
                                 color: '#cbd5e1',
@@ -538,177 +644,228 @@ export default function DashboardHome({
                             </strong>
                             {String(latest.text || latest.content || '')}
                         </div>
+                    ) : (
+                        <div style={{ fontSize: 11, color: '#64748b' }}>A fresh starting point · Say a command or open Workbench</div>
                     )}
                 </section>
 
-                {/* RIGHT HUD WING */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <section style={hudPanel} aria-label="Skills & Voice Guide">
-                        <div style={hudTitle}>
-                            <span>SKILLS (TAP FOR VOICE GUIDE)</span>
-                            <HelpCircle size={12} />
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
-                            {SKILLS_CATALOG.map((skill) => {
-                                const on = activeSkills[skill.id];
-                                return (
+                {/* RIGHT PARALLAX WING */}
+                <div
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                        transform: reduced ? 'none' : `perspective(1000px) rotateY(${tilt.y * -0.9}deg) rotateX(${tilt.x * 0.7}deg)`,
+                        transition: 'transform 0.12s ease-out',
+                    }}
+                >
+                    {/* Accordion 1: Spatial 3D, Graphs & Obsidian */}
+                    <section style={glassPod} aria-label="Spatial and knowledge graphs">
+                        {accordionHeader(
+                            'Holo 3D · Brain Graph · Wiki',
+                            <Cpu size={12} />,
+                            rightOpen === 'spatial',
+                            () => setRightOpen(rightOpen === 'spatial' ? 'repos' : 'spatial')
+                        )}
+                        {rightOpen === 'spatial' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                {renderActionRow('holo_files', '3D Hands', () => launchExp('holo'))}
+                                {renderActionRow('brain_graph', '3D Atlas', () => launchExp('brain'))}
+                                {renderActionRow('obsidian', 'Vault', () => launchExp('obsidian'))}
+                                {renderActionRow('graphify', 'Nodes', () => navigate?.('Knowledge'))}
+                                {renderActionRow('graphiti', 'Memory', () => navigate?.('Memory'))}
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                                    {renderActionRow('langgraph', null, null)}
+                                    {renderActionRow('llm_wiki', null, null)}
+                                </div>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* Accordion 2: VAOS, VYNDI OS, VEDM & PC Autonomy */}
+                    <section style={glassPod} aria-label="Enterprise repos and PC autonomy">
+                        {accordionHeader(
+                            'VAOS · VYNDI OS · VEDM · PC',
+                            <Power size={12} />,
+                            rightOpen === 'repos',
+                            () => setRightOpen(rightOpen === 'repos' ? 'skills' : 'repos')
+                        )}
+                        {rightOpen === 'repos' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                {renderActionRow('vaos', 'Portal', () => launchPortal({ action: 'open' }))}
+                                {renderActionRow('vyndi_os', 'Portal', () => launchPortal({ action: 'open-portal', portal: 'vyndi-os' }))}
+                                {renderActionRow('vedm', 'Portal', () => launchPortal({ action: 'open-portal', portal: 'vedm' }))}
+                                {renderActionRow('pc_optimization', 'Manage', () => navigate?.('PC manager'))}
+                                {renderActionRow('autonomy', 'Config', () => onSettings?.())}
+                            </div>
+                        )}
+                    </section>
+
+                    {/* Accordion 3: Skills & Voice Guide */}
+                    <section style={glassPod} aria-label="Skills and voice guide">
+                        {accordionHeader(
+                            'Skills & Voice Guide',
+                            <HelpCircle size={12} />,
+                            rightOpen === 'skills',
+                            () => setRightOpen(rightOpen === 'skills' ? 'spatial' : 'skills')
+                        )}
+                        {rightOpen === 'skills' && (
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                                {SKILLS_CATALOG.map((s) => (
                                     <button
-                                        key={skill.id}
-                                        onClick={() => toggleSkill(skill)}
+                                        key={s.id}
+                                        type="button"
+                                        onClick={() => setSelectedSkill(s)}
                                         style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            padding: '5px 8px',
-                                            borderRadius: 5,
-                                            border: on
-                                                ? '1px solid rgba(52, 211, 153, 0.48)'
-                                                : '1px solid rgba(148, 163, 184, 0.25)',
-                                            background: on
-                                                ? 'rgba(16, 185, 129, 0.14)'
-                                                : 'rgba(15, 23, 42, 0.55)',
-                                            color: '#f8fafc',
+                                            padding: '6px 8px',
+                                            borderRadius: 7,
+                                            border: '1px solid rgba(52,211,153,0.4)',
+                                            background: 'rgba(16,185,129,0.13)',
+                                            color: '#e2e8f0',
                                             fontSize: 10.5,
+                                            textAlign: 'left',
                                             cursor: 'pointer',
                                         }}
                                     >
-                                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {skill.name}
-                                        </span>
-                                        <span style={{ color: on ? '#34d399' : '#94a3b8', fontWeight: 700, fontSize: 9 }}>
-                                            {on ? 'ON' : 'OFF'}
-                                        </span>
+                                        {s.name}
                                     </button>
-                                );
-                            })}
-                        </div>
-                    </section>
-
-                    <section style={hudPanel} aria-label="Repos, Spatial & Autonomy">
-                        <div style={hudTitle}>
-                            <span>REPOS, SPATIAL &amp; AUTONOMY</span>
-                            <Power size={12} />
-                        </div>
-                        {renderSwitchGrid(enterpriseIds, 2)}
+                                ))}
+                            </div>
+                        )}
                     </section>
                 </div>
-            </main>
+            </div>
 
-            {/* SINGLE-ROW BOTTOM BEVELED ACTION VISOR */}
+            {/* UNIFIED BOTTOM GLASS ACTION VISOR */}
             <footer
-                aria-label="Primary Action Visor"
                 style={{
                     position: 'relative',
                     zIndex: 2,
                     display: 'flex',
+                    flexWrap: 'nowrap',
                     justifyContent: 'center',
                     alignItems: 'center',
-                    gap: 10,
-                    padding: '8px 18px',
-                    clipPath: 'polygon(18px 0, calc(100% - 18px) 0, 100% 100%, 0 100%)',
-                    background: 'rgba(2, 14, 34, 0.88)',
-                    borderTop: '1px solid rgba(56, 189, 248, 0.5)',
+                    gap: 8,
+                    padding: '7px 14px',
+                    borderRadius: 14,
+                    background: 'rgba(3, 12, 28, 0.84)',
+                    border: '1px solid rgba(56, 189, 248, 0.38)',
+                    backdropFilter: 'blur(20px)',
                 }}
             >
                 <motion.button
+                    type="button"
                     onClick={onCockpit}
-                    whileHover={reduced ? {} : { scale: 1.04 }}
-                    whileTap={reduced ? {} : { scale: 0.97 }}
+                    whileHover={reduced ? {} : { scale: 1.03 }}
                     style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 8,
-                        padding: '9px 20px',
+                        gap: 7,
+                        padding: '8px 18px',
                         borderRadius: 999,
-                        border: '1px solid rgba(56, 189, 248, 0.85)',
-                        background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.94), rgba(29, 78, 216, 0.9))',
-                        color: '#ffffff',
+                        border: '1px solid rgba(56,189,248,0.85)',
+                        background: 'linear-gradient(135deg, rgba(14,165,233,0.95), rgba(29,78,216,0.9))',
+                        color: '#fff',
                         fontSize: 11,
                         fontWeight: 700,
-                        letterSpacing: '0.12em',
+                        letterSpacing: '0.1em',
                         cursor: 'pointer',
-                        boxShadow: '0 0 24px rgba(14, 165, 233, 0.55)',
+                        boxShadow: '0 0 22px rgba(14,165,233,0.5)',
                     }}
                 >
-                    <AudioLines size={15} />
-                    WORKBENCH
+                    <AudioLines size={14} />
+                    NEURAL WORKBENCH
                 </motion.button>
-                <motion.button
-                    onClick={() => window.sparkElectron?.invoke('spark:open-experience', 'holo').catch(() => {})}
-                    whileHover={reduced ? {} : { scale: 1.04 }}
+                <button
+                    type="button"
+                    onClick={() => launchExp('holo')}
                     style={{
-                        padding: '9px 14px',
+                        padding: '8px 12px',
                         borderRadius: 999,
-                        border: '1px solid rgba(52, 211, 153, 0.55)',
-                        background: 'rgba(16, 185, 129, 0.16)',
+                        border: '1px solid rgba(52,211,153,0.5)',
+                        background: 'rgba(16,185,129,0.16)',
                         color: '#6ee7b7',
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: 700,
-                        letterSpacing: '0.08em',
                         cursor: 'pointer',
                     }}
                 >
                     HOLO 3D + HANDS
-                </motion.button>
-                <motion.button
-                    onClick={() => window.sparkElectron?.invoke('spark:open-experience', 'brain-map').catch(() => {})}
-                    whileHover={reduced ? {} : { scale: 1.04 }}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => launchExp('whatsapp')}
                     style={{
-                        padding: '9px 14px',
+                        padding: '8px 12px',
                         borderRadius: 999,
-                        border: '1px solid rgba(56, 189, 248, 0.48)',
-                        background: 'rgba(14, 165, 233, 0.16)',
-                        color: '#7dd3fc',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        letterSpacing: '0.08em',
-                        cursor: 'pointer',
-                    }}
-                >
-                    3D BRAIN GRAPH
-                </motion.button>
-                <motion.button
-                    onClick={() => {
-                        if (document.fullscreenElement) {
-                            document.exitFullscreen?.().catch(() => {});
-                        } else {
-                            document.documentElement.requestFullscreen?.().catch(() => {});
-                        }
-                    }}
-                    whileHover={reduced ? {} : { scale: 1.04 }}
-                    style={{
-                        padding: '9px 14px',
-                        borderRadius: 999,
-                        border: '1px solid rgba(148, 163, 184, 0.4)',
-                        background: 'rgba(4, 18, 40, 0.85)',
-                        color: '#e2e8f0',
-                        fontSize: 11,
+                        border: '1px solid rgba(56,189,248,0.4)',
+                        background: 'rgba(14,165,233,0.14)',
+                        color: '#bae6fd',
+                        fontSize: 10.5,
                         fontWeight: 600,
                         cursor: 'pointer',
                     }}
                 >
-                    AR HUD
-                </motion.button>
-                <motion.button
+                    WHATSAPP
+                </button>
+                <button
+                    type="button"
+                    onClick={() => onUtility?.('Phone / watch')}
+                    style={{
+                        padding: '8px 12px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(56,189,248,0.4)',
+                        background: 'rgba(14,165,233,0.14)',
+                        color: '#bae6fd',
+                        fontSize: 10.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                    }}
+                >
+                    PHONE / WATCH
+                </button>
+                {onMiniBot && (
+                    <button
+                        type="button"
+                        onClick={onMiniBot}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '8px 12px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(167,139,250,0.45)',
+                            background: 'rgba(139,92,246,0.16)',
+                            color: '#ddd6fe',
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        <Minimize2 size={12} />
+                        GLASS BOT WIDGET
+                    </button>
+                )}
+                <button
+                    type="button"
                     onClick={onTools}
-                    whileHover={reduced ? {} : { scale: 1.04 }}
                     style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 6,
-                        padding: '9px 14px',
+                        gap: 5,
+                        padding: '8px 12px',
                         borderRadius: 999,
-                        border: '1px solid rgba(56, 189, 248, 0.4)',
-                        background: 'rgba(4, 18, 40, 0.85)',
+                        border: '1px solid rgba(148,163,184,0.35)',
+                        background: 'rgba(15,23,42,0.75)',
                         color: '#e2e8f0',
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: 600,
                         cursor: 'pointer',
                     }}
                 >
-                    <Sliders size={13} />
+                    <Sliders size={12} />
                     ALL TOOLS
-                </motion.button>
+                </button>
             </footer>
         </div>
     );

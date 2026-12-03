@@ -130,7 +130,7 @@ object UsbBridgeClient {
             require(sequence in 1..1_000_000)
             require(UsbPairingProtocol.validPcCommand(command))
             val body = JSONObject().put("sequence", sequence).put("command", command)
-            val reply = post("/mobile-command", body, token)
+            val reply = postCommand("/mobile-command", body, token)
             if (reply.status != 200)
                 throw IllegalStateException(
                     if (reply.status == 403) "PC remote control requires approval on SPARK PC."
@@ -146,7 +146,7 @@ object UsbBridgeClient {
             require(UsbPairingProtocol.validToken(token))
             require(sequence in 1..1_000_000)
             val body = JSONObject().put("sequence", sequence)
-            val reply = post("/phone-commands", body, token)
+            val reply = postCommand("/phone-commands", body, token)
             if (reply.status != 200) return@withContext emptyList()
             val parsed = JSONObject(reply.body)
             if (!parsed.optBoolean("ok")) return@withContext emptyList()
@@ -164,10 +164,20 @@ object UsbBridgeClient {
         }
 
     private fun post(path: String, payload: JSONObject, token: String?): Reply {
-        require(path in setOf("/pair", "/summary", "/mobile-chat", "/mobile-sync", "/mobile-command", "/phone-commands"))
+        require(path in setOf("/pair", "/summary", "/mobile-chat", "/mobile-sync"))
+        return sendHttp(path, payload, token)
+    }
+
+    private fun postCommand(path: String, payload: JSONObject, token: String?): Reply {
+        require(path in setOf("/mobile-command", "/phone-commands"))
+        return sendHttp(path, payload, token)
+    }
+
+    private fun sendHttp(path: String, payload: JSONObject, token: String?): Reply {
         val body = payload.toString().toByteArray(StandardCharsets.UTF_8)
         require(body.size <= 6000)
-        val conn = URL(activeBaseUrl + path)
+        val endpoint = if (activeBaseUrl == UsbPairingProtocol.BASE_URL) UsbPairingProtocol.BASE_URL + path else activeBaseUrl + path
+        val conn = URL(endpoint)
             .openConnection(Proxy.NO_PROXY) as HttpURLConnection
         conn.connectTimeout = 4000
         conn.readTimeout = if (path == "/mobile-chat") 45000 else 7000

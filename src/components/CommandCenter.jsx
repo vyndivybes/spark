@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Activity, ArrowLeft, ArrowUpRight, AudioLines, BookOpen, Box, Boxes, BrainCircuit, ChevronRight, Command, Cpu, Database, FlaskConical, GitBranch, Network, Radio, Search, Settings, ShieldCheck, Sparkles, Terminal, Workflow, X} from 'lucide-react';
+import {Activity, ArrowLeft, ArrowUpRight, AudioLines, BookOpen, Box, Boxes, BrainCircuit, ChevronRight, Command, Cpu, Database, FlaskConical, GitBranch, Maximize2, Minimize2, Minus, Network, Radio, Search, Settings, ShieldCheck, Sparkles, Terminal, Workflow, X} from 'lucide-react';
 import DashboardHome from './DashboardHome';
 import StartupBriefing from './StartupBriefing';
 const WorkspacePanel = React.lazy(() => import('./WorkspacePanel'));
@@ -29,7 +29,7 @@ const destinations = [
     ['Schedules', Radio, 'intelligence:Autonomy', 'System'],
 ];
 
-export default function CommandCenter({brainGraph, brainError, socket, connected, liveState, diagnostics, startupVoice, project, messages = [], muted, requestedNavigation, onCockpit, onSettings, onExperiences, onRefresh, onUtility}) {
+export default function CommandCenter({brainGraph, brainError, socket, connected, liveState, diagnostics, startupVoice, project, messages = [], muted, requestedNavigation, onCockpit, onSettings, onExperiences, onRefresh, onUtility, onMiniBot, onOpenExperience, onOpenPortal}) {
     const [page, setPage] = useState('Overview');
     const [search, setSearch] = useState('');
     const [commandOpen, setCommandOpen] = useState(false);
@@ -68,19 +68,26 @@ export default function CommandCenter({brainGraph, brainError, socket, connected
     const session = ready ? 'AI session ready' : !connected ? 'Awaiting core' : liveState?.state === 'connecting' ? 'AI connecting' : ['error','setup_required','audio_error'].includes(liveState?.state) ? 'AI needs attention' : 'AI session idle';
     return <div id="spark-workspace-panel" className="command-center spark-dashboard holo-dashboard">
         <a href="#sd-content" className="sd-skip">Skip to workspace</a>
-        <header className="sd-nav">
-            <button className="sd-brand" aria-label="Spark home" onClick={() => navigate('Overview')}><span className="sd-brand-symbol"><Sparkles size={20}/></span>spark<span className="sd-brand-dot">.</span></button>
-            <nav className="sd-primary-nav" aria-label="Main workspace">{['Overview','Knowledge','Missions','Connections'].map(name => <button key={name} aria-current={page === name ? 'page' : undefined} onClick={() => navigate(name)}>{name === 'Overview' ? 'Home' : name}</button>)}</nav>
-            <div className="sd-nav-actions"><button ref={commandTriggerRef} className="sd-command-trigger" aria-label="Find workspace tools" aria-haspopup="dialog" onClick={() => setCommandOpen(true)}><Search size={16}/><span>All tools</span><kbd>Ctrl K</kbd></button><button className="sd-icon-button" onClick={onSettings} aria-label="Settings"><Settings size={18}/></button><span className="sd-profile" title="Personal workspace">S</span></div>
+        <header className="sd-nav" style={{WebkitAppRegion:'drag', padding:'6px 14px', minHeight:46}}>
+            <button className="sd-brand" style={{WebkitAppRegion:'no-drag'}} aria-label="Spark home" onClick={() => navigate('Overview')}><span className="sd-brand-symbol"><Sparkles size={18}/></span>spark<span className="sd-brand-dot">.</span></button>
+            <nav className="sd-primary-nav" style={{WebkitAppRegion:'no-drag'}} aria-label="Main workspace">{['Overview','Knowledge','Missions','Connections'].map(name => <button key={name} aria-current={page === name ? 'page' : undefined} onClick={() => navigate(name)}>{name === 'Overview' ? 'Home' : name}</button>)}</nav>
+            <div className="sd-nav-actions" style={{WebkitAppRegion:'no-drag', display:'flex', alignItems:'center', gap:6}}>
+                <button ref={commandTriggerRef} className="sd-command-trigger" aria-label="Find workspace tools" aria-haspopup="dialog" onClick={() => setCommandOpen(true)}><Search size={15}/><span>All tools</span><kbd>Ctrl K</kbd></button>
+                <button className="sd-icon-button" onClick={onSettings} title="Settings" aria-label="Settings"><Settings size={16}/></button>
+                {onMiniBot && <button className="sd-icon-button" onClick={onMiniBot} title="Shrink to Floating Glass Bot Widget" aria-label="Mini-Bot Widget"><Minimize2 size={15}/></button>}
+                <button className="sd-icon-button" onClick={() => window.sparkElectron?.send('window-minimize')} title="Minimize window" aria-label="Minimize window"><Minus size={16}/></button>
+                <button className="sd-icon-button" onClick={() => window.sparkElectron?.send('window-maximize')} title="Maximize or restore window" aria-label="Maximize window"><Maximize2 size={14}/></button>
+                <button className="sd-icon-button" onClick={() => window.sparkElectron?.send('window-close')} title="Close Spark" aria-label="Close window" style={{color:'#f87171'}}><X size={16}/></button>
+            </div>
         </header>
-        <main id="sd-content" className="sd-scroll" ref={scrollRef} tabIndex={-1}><div className="sd-page">
-            <div className="sd-context"><span><i/>Personal intelligence<ChevronRight size={12}/><b>{project || 'default'}</b></span><span>{clock.toLocaleDateString(undefined, {weekday:'short',month:'short',day:'numeric'})}<span className={`sd-session ${ready ? 'is-ready' : ''}`}><i/>{session}</span></span></div>
-            <div hidden={page !== 'Overview'}><StartupBriefing socket={socket} connected={connected} startupVoice={startupVoice}/></div>
-            {page === 'Overview' ? <DashboardHome brainGraph={brainGraph} brainError={brainError} connected={connected} ready={ready} diagnostics={diagnostics} messages={messages} muted={muted} scrollRef={scrollRef} navigate={navigate} onCockpit={onCockpit} onTools={() => setCommandOpen(true)}/> : <section className="sd-tool-page">
+        <main id="sd-content" className="sd-scroll" ref={scrollRef} tabIndex={-1} style={page === 'Overview' ? {overflow:'hidden', height:'calc(100vh - 48px)', padding:0} : undefined}><div className="sd-page" style={page === 'Overview' ? {height:'100%', maxWidth:'100%', padding:'4px 12px 8px', display:'flex', flexDirection:'column'} : undefined}>
+            <div className="sd-context" style={page === 'Overview' ? {padding:'2px 8px', marginBottom:2, fontSize:11} : undefined}><span><i/>Personal intelligence<ChevronRight size={12}/><b>{project || 'default'}</b></span><span>{clock.toLocaleDateString(undefined, {weekday:'short',month:'short',day:'numeric'})}<span className={`sd-session ${ready ? 'is-ready' : ''}`}><i/>{session}</span></span></div>
+            {page !== 'Overview' && <div hidden><StartupBriefing socket={socket} connected={connected} startupVoice={startupVoice}/></div>}
+            {page === 'Overview' ? <DashboardHome brainGraph={brainGraph} brainError={brainError} connected={connected} ready={ready} diagnostics={diagnostics} messages={messages} muted={muted} scrollRef={scrollRef} navigate={navigate} onCockpit={onCockpit} onTools={() => setCommandOpen(true)} onUtility={onUtility} onSettings={onSettings} onExperiences={onExperiences} onMiniBot={onMiniBot} onOpenExperience={onOpenExperience} onOpenPortal={onOpenPortal}/> : <section className="sd-tool-page">
                 <div className="sd-tool-heading"><div><button className="sd-back" onClick={() => navigate('Overview')}><ArrowLeft size={14}/>Home</button><h1 ref={pageHeadingRef} tabIndex={-1}>{page}</h1></div><button className="sd-text-button" onClick={() => setCommandOpen(true)}>Switch tool<Command size={16}/></button></div>
                 <React.Suspense fallback={<div className="sd-loading" role="status"><span/>Loading workspace tools…</div>}><WorkspacePanel key={page} socket={socket} visible project={project} onClose={() => navigate('Overview')} embedded initialTab={target?.startsWith('intelligence:') ? 'intelligence' : ['knowledge','workbench','skills','evolution','capabilities'].includes(target) ? target : 'screens'} initialScreen={target} initialIntelligencePage={target?.split(':')[1]}/></React.Suspense>
             </section>}
-            <footer className="sd-footer"><span><span className="sd-footer-mark">✳</span>SPARK · Personal intelligence interface</span><button onClick={onRefresh} disabled={!connected}><Activity size={13}/>Refresh diagnostics</button><span>LOCAL CORE / YOUR CONTROL</span></footer>
+            {page !== 'Overview' && <footer className="sd-footer"><span><span className="sd-footer-mark">✳</span>SPARK · Personal intelligence interface</span><button onClick={onRefresh} disabled={!connected}><Activity size={13}/>Refresh diagnostics</button><span>LOCAL CORE / YOUR CONTROL</span></footer>}
         </div></main>
         <dialog ref={dialogRef} className="sd-command-dialog" aria-labelledby="sd-command-title" onCancel={() => setCommandOpen(false)} onClick={event => {if (event.target === event.currentTarget) setCommandOpen(false);}}><div className="sd-command-inner">
             <header><div><span className="sd-eyebrow">YOUR WORKSPACE, ONE SHORTCUT AWAY</span><h2 id="sd-command-title">Where to?</h2></div><button className="sd-icon-button" onClick={() => setCommandOpen(false)} aria-label="Close tool finder"><X size={20}/></button></header>

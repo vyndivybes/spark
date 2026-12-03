@@ -20,6 +20,7 @@ const INVOKE_CHANNELS = new Set([
 
 const SEND_CHANNELS = new Set([
     'window-minimize',
+    'window-minibot',
     'window-maximize',
     'window-close',
 ]);
