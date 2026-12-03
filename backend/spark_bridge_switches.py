@@ -13,12 +13,18 @@ DEFAULT_BRIDGES = {
     "vedm": {"label": "VEDM", "group": "enterprise", "enabled": True, "mode": "read_only_governed"},
     "whatsapp": {"label": "WhatsApp", "group": "comms", "enabled": True, "mode": "approval_gated"},
     "telegram": {"label": "Telegram", "group": "comms", "enabled": True, "mode": "approval_gated"},
+    "signal": {"label": "Signal", "group": "comms", "enabled": True, "mode": "approval_gated"},
     "gmail": {"label": "Gmail", "group": "google", "enabled": True, "mode": "read_and_draft"},
     "gdrive": {"label": "Google Drive", "group": "google", "enabled": True, "mode": "read_only"},
     "graphiti": {"label": "Graphiti", "group": "knowledge", "enabled": True, "mode": "temporal_memory"},
     "graphify": {"label": "Graphify", "group": "knowledge", "enabled": True, "mode": "code_graph"},
-    "holo_files": {"label": "Holo PC Files (Hand)", "group": "spatial", "enabled": True, "mode": "gesture_controlled"},
-    "brain_graph": {"label": "Brain Graph / Neural", "group": "spatial", "enabled": True, "mode": "live_schema"},
+    "obsidian": {"label": "Obsidian", "group": "knowledge", "enabled": True, "mode": "local_vault"},
+    "langgraph": {"label": "LangGraph", "group": "knowledge", "enabled": True, "mode": "agent_workflow"},
+    "llm_wiki": {"label": "LLM-Wiki", "group": "knowledge", "enabled": True, "mode": "structured_wiki"},
+    "holo_files": {"label": "Holo PC Files", "group": "spatial", "enabled": True, "mode": "gesture_controlled"},
+    "brain_graph": {"label": "Brain Graph", "group": "spatial", "enabled": True, "mode": "live_schema"},
+    "pc_optimization": {"label": "PC Optimization", "group": "system", "enabled": True, "mode": "resource_guard"},
+    "autonomy": {"label": "Autonomy", "group": "system", "enabled": True, "mode": "approval_gated"},
 }
 
 
