@@ -431,7 +431,7 @@ export default function DashboardHome({
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
                         <motion.button
                             onClick={onCockpit}
                             whileHover={reduced ? {} : { scale: 1.04 }}
@@ -440,7 +440,7 @@ export default function DashboardHome({
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 9,
-                                padding: '11px 24px',
+                                padding: '11px 22px',
                                 borderRadius: 999,
                                 border: '1px solid rgba(56, 189, 248, 0.8)',
                                 background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.94), rgba(29, 78, 216, 0.9))',
@@ -456,6 +456,74 @@ export default function DashboardHome({
                             OPEN WORKBENCH
                         </motion.button>
                         <motion.button
+                            onClick={() => window.sparkElectron?.invoke('spark:open-experience', 'holo').catch(() => {})}
+                            whileHover={reduced ? {} : { scale: 1.04 }}
+                            whileTap={reduced ? {} : { scale: 0.97 }}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '11px 14px',
+                                borderRadius: 999,
+                                border: '1px solid rgba(52, 211, 153, 0.55)',
+                                background: 'rgba(16, 185, 129, 0.16)',
+                                color: '#6ee7b7',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                letterSpacing: '0.06em',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            HOLO 3D + HANDS
+                        </motion.button>
+                        <motion.button
+                            onClick={() => window.sparkElectron?.invoke('spark:open-experience', 'brain-map').catch(() => {})}
+                            whileHover={reduced ? {} : { scale: 1.04 }}
+                            whileTap={reduced ? {} : { scale: 0.97 }}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '11px 14px',
+                                borderRadius: 999,
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
+                                background: 'rgba(14, 165, 233, 0.14)',
+                                color: '#7dd3fc',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                letterSpacing: '0.06em',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            3D BRAIN GRAPH
+                        </motion.button>
+                        <motion.button
+                            onClick={() => {
+                                if (document.fullscreenElement) {
+                                    document.exitFullscreen?.().catch(() => {});
+                                } else {
+                                    document.documentElement.requestFullscreen?.().catch(() => {});
+                                }
+                            }}
+                            whileHover={reduced ? {} : { scale: 1.04 }}
+                            whileTap={reduced ? {} : { scale: 0.97 }}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '11px 14px',
+                                borderRadius: 999,
+                                border: '1px solid rgba(148, 163, 184, 0.35)',
+                                background: 'rgba(4, 18, 40, 0.8)',
+                                color: '#e2e8f0',
+                                fontSize: 11,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            AR HUD FULLSCREEN
+                        </motion.button>
+                        <motion.button
                             onClick={onTools}
                             whileHover={reduced ? {} : { scale: 1.04 }}
                             whileTap={reduced ? {} : { scale: 0.97 }}
@@ -463,7 +531,7 @@ export default function DashboardHome({
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 6,
-                                padding: '11px 16px',
+                                padding: '11px 14px',
                                 borderRadius: 999,
                                 border: '1px solid rgba(56, 189, 248, 0.4)',
                                 background: 'rgba(4, 18, 40, 0.8)',
