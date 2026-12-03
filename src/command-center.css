@@ -145,28 +145,91 @@
     scrollbar-gutter: stable;
 }
 .spark-experience-panel {
-    inset: 64px 12px 12px auto;
-    width: min(680px, calc(100vw - 24px));
-    max-height: calc(100dvh - 76px);
-    padding: 0 18px 14px;
-    background: linear-gradient(145deg, #142936, #0b1722);
+    inset: 58px 14px auto auto;
+    width: min(560px, calc(100vw - 28px));
+    max-height: calc(100dvh - 74px);
+    padding: 14px;
+    border-radius: 18px;
+    border: 1px solid rgba(148, 197, 232, 0.2);
+    background: linear-gradient(165deg, rgba(13, 22, 36, 0.96), rgba(8, 13, 22, 0.98));
+    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(22px);
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
+    transform-origin: top right;
+    transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+    @starting-style {
+        opacity: 0;
+        transform: scale(0.96) translateY(-4px);
+    }
 }
 .spark-experience-panel .spark-panel-heading {
+    position: static;
     align-items: center;
-    margin: 0 -18px 14px;
-    padding: 12px 18px;
-    background: #142936;
-    border-bottom: 1px solid #355363;
+    margin: 0 0 12px;
+    padding: 0 0 10px;
+    background: transparent;
+    border-bottom: 1px solid rgba(148, 197, 232, 0.12);
 }
-.spark-experience-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.spark-experience-card { min-height: 112px; padding: 14px; }
-.spark-experience-card small { min-height: 0; }
+.spark-experience-panel .spark-panel-heading h2 {
+    font-size: 17px;
+    margin: 2px 0 0;
+}
+.spark-bento-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 12px;
+}
+.spark-bento-group:last-of-type { margin-bottom: 0; }
+.spark-bento-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #7cc4e8;
+    padding-left: 2px;
+}
+.spark-experience-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.spark-experience-card {
+    min-height: 82px;
+    padding: 10px 12px;
+    gap: 4px;
+    border-radius: 11px;
+    background: rgba(17, 29, 46, 0.78);
+    border: 1px solid rgba(148, 197, 232, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms ease, background-color 150ms ease;
+}
+.spark-experience-cards-compact .spark-experience-card {
+    min-height: 64px;
+}
+.spark-experience-card strong { font-size: 13.5px; letter-spacing: 0.01em; }
+.spark-experience-card small { min-height: 0; font-size: 11px; line-height: 1.38; color: #9ab2c4; }
+.spark-experience-card .spark-exp-subtitle { font-size: 8.5px; color: #7cc4e8; }
+.spark-experience-card em { font-size: 9.5px; color: #9ce7ed; margin-top: 2px; }
 .spark-experience-card .spark-exp-symbol { display: none; }
-.spark-experience-card:hover:not(:disabled),.spark-experience-card:focus-visible { transform: none !important; }
-.spark-experience-card:focus-visible { outline: 2px solid #9ce7ed !important; outline-offset: 2px; }
+.spark-experience-card:active:not(:disabled) { transform: scale(0.97) !important; }
+@media (hover: hover) and (pointer: fine) {
+    button.spark-experience-card:hover:not(:disabled) {
+        transform: none !important;
+        background: rgba(26, 46, 70, 0.88);
+        border-color: rgba(125, 211, 252, 0.45);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+}
+.spark-experience-card:focus-visible { outline: 2px solid #9ce7ed !important; outline-offset: 2px; transform: none !important; }
+.spark-exp-status { margin-top: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(8, 18, 30, 0.85); border: 1px solid rgba(148, 197, 232, 0.15); font-size: 11px; }
 .spark-exp-status:empty { display: none; }
+
+.cockpit-launcher .spark-nav-actions {
+    transform-origin: top right;
+    transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    @starting-style {
+        opacity: 0;
+        transform: scale(0.96) translateY(-4px);
+    }
+}
 
 @media (max-width: 760px) {
     .voice-mode:not(.modular-mode) #visualizer {

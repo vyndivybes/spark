@@ -56,6 +56,8 @@ let jarvisBridge,jarvisBridgeUrl;
 let businessPortals;
 let phoneUsbBridge;
 let lastReaInventory=null;
+const spatialWindows = new Map();
+const spatialChildren = new Map();
 
 // Packaged builds place backend/public/vendor under process.resourcesPath via
 // electron-builder extraResources; in dev they sit next to the repo root.
@@ -65,11 +67,13 @@ function resolveResource(...segments){
 }
 
 // Prefer the bundled relocatable Python runtime (python-runtime/) so packaged
-// users need no system Python. Fall back to SPARK_PYTHON, then PATH python.
+// users need no system Python. Fall back to SPARK_PYTHON, local .venv, then PATH python.
 function resolvePython(){
     if(process.env.SPARK_PYTHON) return process.env.SPARK_PYTHON;
     const bundled = resolveResource('python-runtime', 'python.exe');
     try { if(require('fs').existsSync(bundled)) return bundled; } catch(_) {}
+    const venvPy = resolveResource('.venv', 'Scripts', 'python.exe');
+    try { if(require('fs').existsSync(venvPy)) return venvPy; } catch(_) {}
     return 'python';
 }
 
@@ -269,24 +273,24 @@ app.whenReady().then(async () => {
     ipcMain.handle('spark:brain-display', async (event, knownGraph) => {
         if(!trustedWorkspaceSender(event,mainWindow,path.join(__dirname,'../dist/index.html'),process.env.NODE_ENV!=='production'))
             throw Error('Brain display requires the SPARK cockpit.');
-        return readBrainDisplay(app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'..'),{dataRoot,knownGraph,python:process.env.SPARK_PYTHON||'python',vayuDataRoot:path.join(app.getPath('userData'),'vayu-workspace')});
+        return readBrainDisplay(app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'..'),{dataRoot,knownGraph,python:resolvePython(),vayuDataRoot:path.join(app.getPath('userData'),'vayu-workspace')});
     });
     ipcMain.handle('spark:cockpit-nodes', async (event, request) => {
         const root = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
         if(!trustedWorkspaceSender(event, mainWindow, path.join(__dirname, '../dist/index.html'), process.env.NODE_ENV!=='production'))
             throw Error('Node inventory requires the SPARK cockpit.');
-        return readCockpitNodes(root, {dataRoot, python: process.env.SPARK_PYTHON}, request);
+        return readCockpitNodes(root, {dataRoot, python: resolvePython()}, request);
     });
     ipcMain.handle('spark:local-records', async event => {
         if(!trustedWorkspaceSender(event,mainWindow,path.join(__dirname,'../dist/index.html'),process.env.NODE_ENV!=='production'))
             throw Error('Local records require the SPARK cockpit.');
-        return readLocalRecords(app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'..'),{dataRoot,python:process.env.SPARK_PYTHON||'python',vayuDataRoot:path.join(app.getPath('userData'),'vayu-workspace')});
+        return readLocalRecords(app.isPackaged ? process.resourcesPath : path.resolve(__dirname,'..'),{dataRoot,python:resolvePython(),vayuDataRoot:path.join(app.getPath('userData'),'vayu-workspace')});
     });
     experienceManager=createExperienceManager({
         root:path.resolve(__dirname,'..'),
         userData:app.getPath('userData'),
         vayuExportsDir:path.join(dataRoot,'vayu-exports'),
-        python:process.env.SPARK_PYTHON||'python',
+        python:resolvePython(),
         notesDir:process.env.SPARK_NOTES_DIR || path.join(dataRoot,'holo-notes'),
         BrowserWindow,
     });
@@ -294,6 +298,114 @@ app.whenReady().then(async () => {
         if(!mainWindow||event.sender.id!==mainWindow.webContents.id)
             throw new Error('Experience launch is only available from the SPARK cockpit.');
         return name==='whatsapp' ? whatsappWindow.open() : experienceManager.open(name);
+    });
+
+    ipcMain.handle('spark:spatial-launch', async (event, mode) => {
+        if (!mainWindow || event.sender.id !== mainWindow.webContents.id) {
+            throw new Error('Spatial launch is only available from the SPARK cockpit.');
+        }
+        if (!['holo', 'brain'].includes(mode)) {
+            throw new Error('Unknown spatial mode.');
+        }
+        if (spatialWindows.has(mode) && !spatialWindows.get(mode).isDestroyed()) {
+            spatialWindows.get(mode).focus();
+            return { opened: true, reused: true, mode };
+        }
+        const fsSync = require('node:fs');
+        const os = require('node:os');
+        const http = require('node:http');
+        const { spawnSync } = require('child_process');
+        const rootDir = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
+        const pyExe = resolvePython();
+        const waitHttp = (port, ms = 10000) => new Promise((resolve, reject) => {
+            const deadline = Date.now() + ms;
+            const probe = () => {
+                const req = http.get({ host: '127.0.0.1', port, path: '/', timeout: 800 }, (res) => {
+                    res.resume();
+                    if (res.statusCode === 200) return resolve();
+                    if (Date.now() >= deadline) return reject(new Error('Spatial server returned ' + res.statusCode));
+                    setTimeout(probe, 180);
+                });
+                req.on('error', () => (Date.now() >= deadline ? reject(new Error('Spatial server did not start')) : setTimeout(probe, 180)));
+                req.on('timeout', () => req.destroy());
+            };
+            probe();
+        });
+
+        const obsidianCandidate = process.env.SPARK_OBSIDIAN_VAULT || path.join(os.homedir(), 'OneDrive', 'Dokumen', 'Obsidian Vault');
+        const sampleNotes = path.join(rootDir, 'vendor', 'holo-gestures', 'sample-notes');
+        const activeVault = fsSync.existsSync(obsidianCandidate) ? obsidianCandidate : sampleNotes;
+
+        let targetUrl = '';
+        let winTitle = '';
+        if (mode === 'holo') {
+            const port = 4890;
+            const alreadyRunning = await checkBackendPort(port);
+            if (!alreadyRunning) {
+                const launcher = path.join(rootDir, 'scripts', 'holo_notes_launcher.py');
+                const child = spawn(pyExe, [launcher], {
+                    cwd: path.join(rootDir, 'vendor', 'holo-gestures'),
+                    shell: false,
+                    windowsHide: true,
+                    stdio: 'ignore',
+                    env: { ...process.env, HOLO_PORT: String(port), SPARK_HOLO_NOTES_DIR: activeVault, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+                });
+                spatialChildren.set(mode, child);
+            }
+            await waitHttp(port, 10000);
+            targetUrl = `http://127.0.0.1:${port}/`;
+            winTitle = 'SPARK · HOLO 3D + HAND GESTURES';
+        } else {
+            const port = 4891;
+            const outDir = path.join(app.getPath('userData'), 'spark-brain-map');
+            fsSync.mkdirSync(outDir, { recursive: true });
+            const atlasVault = path.join(app.getPath('userData'), 'neural-atlas-vault');
+            const atlasScript = path.join(rootDir, 'scripts', 'neural_atlas_vault.py');
+            const builder = path.join(rootDir, 'vendor', 'brain-map', 'build.py');
+            let buildSource = activeVault;
+            if (fsSync.existsSync(atlasScript)) {
+                const gen = spawnSync(pyExe, [atlasScript, '--root', rootDir, '--out', atlasVault], {
+                    cwd: rootDir, windowsHide: true, shell: false, timeout: 15000, env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+                });
+                if (gen.status === 0 && fsSync.existsSync(atlasVault)) buildSource = atlasVault;
+            }
+            spawnSync(pyExe, [builder, '--vault', buildSource, '--out', outDir], {
+                cwd: path.dirname(builder), windowsHide: true, shell: false, timeout: 20000, env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+            });
+            const alreadyRunning = await checkBackendPort(port);
+            if (!alreadyRunning) {
+                const child = spawn(pyExe, ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '--directory', outDir], {
+                    cwd: outDir, shell: false, windowsHide: true, stdio: 'ignore', env: { ...process.env, PYTHONUTF8: '1' },
+                });
+                spatialChildren.set(mode, child);
+            }
+            await waitHttp(port, 10000);
+            targetUrl = `http://127.0.0.1:${port}/`;
+            winTitle = 'SPARK · 3D BRAIN GRAPH';
+        }
+
+        const win = new BrowserWindow({
+            width: 1440,
+            height: 900,
+            backgroundColor: '#050810',
+            title: winTitle,
+            webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, partition: 'spark-spatial-' + mode },
+        });
+        win.webContents.session?.setPermissionRequestHandler((_wc, permission, callback) => {
+            callback(mode === 'holo' && permission === 'media');
+        });
+        win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+        spatialWindows.set(mode, win);
+        win.on('closed', () => {
+            spatialWindows.delete(mode);
+            const c = spatialChildren.get(mode);
+            if (c && c.pid && c.exitCode === null) {
+                spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 3000 });
+            }
+            spatialChildren.delete(mode);
+        });
+        await win.loadURL(targetUrl);
+        return { opened: true, reused: false, mode };
     });
 
     ipcMain.handle('spark:open-grounding-source', async (event, url) => {
@@ -535,6 +647,16 @@ app.on('will-quit', () => {
     businessPortals?.close();
     void phoneUsbBridge?.stop();
     experienceManager?.stopAll();
+    for (const win of spatialWindows.values()) {
+        if (!win.isDestroyed()) win.close();
+    }
+    for (const child of spatialChildren.values()) {
+        if (child && child.pid && child.exitCode === null) {
+            require('child_process').spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 3000 });
+        }
+    }
+    spatialWindows.clear();
+    spatialChildren.clear();
     console.log('App closing... Killing Python backend.');
     if (pythonProcess) {
         // A missing-Python or crashed backend has already exited. Do not send

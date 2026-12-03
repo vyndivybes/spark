@@ -10,6 +10,7 @@ const INVOKE_CHANNELS = new Set([
     'spark:cockpit-nodes',
     'spark:local-records',
     'spark:open-experience',
+    'spark:spatial-launch',
     'spark:open-grounding-source',
     'spark:open-external',
     'spark:copy-diagnostics',

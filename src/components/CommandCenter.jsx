@@ -30,7 +30,7 @@ const destinations = [
     ['Schedules', Radio, 'intelligence:Autonomy', 'System'],
 ];
 
-export default function CommandCenter({brainGraph, brainError, socket, connected, liveState, diagnostics, startupVoice, project, messages = [], muted, requestedNavigation, sessionControls, onCockpit, onSettings, onExperiences, onRefresh, onUtility, onMiniBot, onOpenExperience}) {
+export default function CommandCenter({brainGraph, brainError, socket, connected, liveState, diagnostics, startupVoice, project, messages = [], muted, requestedNavigation, sessionControls, onCockpit, onArHud, onSettings, onExperiences, onRefresh, onUtility, onMiniBot, onOpenExperience, onOpenPortal}) {
     const [page, setPage] = useState('Overview');
     const [knowledgeView, setKnowledgeView] = useState('documents');
     const [search, setSearch] = useState('');
@@ -82,7 +82,7 @@ export default function CommandCenter({brainGraph, brainError, socket, connected
         <main id="sd-content" className={page === 'Overview' ? 'sd-scroll sd-overview-scroll' : 'sd-scroll'} ref={scrollRef} tabIndex={-1}><div className="sd-page">
             <div className="sd-context" style={page === 'Overview' ? {padding:'2px 8px', marginBottom:2, fontSize:11} : undefined}><span><i/>Personal intelligence<ChevronRight size={12}/><b>{project || 'default'}</b></span><span>{clock.toLocaleDateString(undefined, {weekday:'short',month:'short',day:'numeric'})}<span className={`sd-session ${ready ? 'is-ready' : ''}`}><i/>{session}</span></span></div>
             {page !== 'Overview' && <div hidden><StartupBriefing socket={socket} connected={connected} startupVoice={startupVoice}/></div>}
-            {page === 'Overview' ? <DashboardHome brainGraph={brainGraph} brainError={brainError} connected={connected} ready={ready} diagnostics={diagnostics} messages={messages} muted={muted} navigate={navigate} sessionControls={sessionControls} onFindTools={() => setCommandOpen(true)} onUtility={onUtility} onSettings={onSettings} onOpenExperience={onOpenExperience}/> : <section className="sd-tool-page">
+            {page === 'Overview' ? <DashboardHome brainGraph={brainGraph} brainError={brainError} connected={connected} ready={ready} diagnostics={diagnostics} messages={messages} muted={muted} navigate={navigate} sessionControls={sessionControls} onFindTools={() => setCommandOpen(true)} onUtility={onUtility} onSettings={onSettings} onCockpit={onCockpit} onArHud={onArHud} onExperiences={onExperiences} onOpenExperience={onOpenExperience} onOpenPortal={onOpenPortal}/> : <section className="sd-tool-page">
                 <div className="sd-tool-heading"><div><button className="sd-back" onClick={() => navigate('Overview')}><ArrowLeft size={14}/>Home</button><h1 ref={pageHeadingRef} tabIndex={-1}>{page}</h1></div><button className="sd-text-button" onClick={() => setCommandOpen(true)}>Switch tool<Command size={16}/></button></div>
                 {page === 'Knowledge' && <div className="sd-knowledge-switch" role="group" aria-label="Knowledge view">
                     <button type="button" aria-pressed={knowledgeView === 'documents'} onClick={() => setKnowledgeView('documents')}>Documents</button>

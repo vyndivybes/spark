@@ -216,3 +216,546 @@
 .sd-command-session .sd-session-body .spark-conversation-history {
     max-height: min(44dvh, 390px); overflow-y: auto;
 }
+
+/* Juice Lab Nested Dark Bento + Emil Kowalski Design Engineering */
+:root {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.command-mode .spark-toolbar {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 18px !important;
+    background: #060a11 !important;
+    border-bottom: 1px solid rgba(148, 197, 232, 0.08) !important;
+}
+.command-center.spark-dashboard {
+    inset: 32px 0 0 !important;
+    background: #070b12 !important;
+}
+.holo-dashboard .sd-nav {
+    min-height: 50px !important;
+    padding: 4px 18px !important;
+    background: rgba(8, 13, 22, 0.92) !important;
+    border-bottom: 1px solid rgba(148, 197, 232, 0.11) !important;
+}
+.holo-dashboard .sd-brand {
+    font-size: 21px !important;
+    letter-spacing: -0.04em !important;
+}
+.holo-dashboard .sd-primary-nav {
+    gap: 4px !important;
+    padding: 3px;
+    border-radius: 10px;
+    background: rgba(14, 22, 35, 0.78);
+    border: 1px solid rgba(148, 197, 232, 0.12);
+}
+.holo-dashboard .sd-primary-nav button {
+    padding: 6px 14px !important;
+    border-radius: 7px !important;
+    font-size: 11.5px !important;
+    color: #93a8ba !important;
+    box-shadow: none !important;
+    transition: transform 150ms var(--ease-out), background-color 150ms ease, color 150ms ease;
+}
+.holo-dashboard .sd-primary-nav button[aria-current=page] {
+    background: rgba(56, 189, 248, 0.16) !important;
+    color: #e6f6ff !important;
+    box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.22) !important;
+}
+.sd-command-dialog {
+    /* Emil Kowalski: Never animate keyboard-initiated command palettes (Ctrl+K) */
+    transition: none !important;
+    animation: none !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(148, 197, 232, 0.2) !important;
+    background: #0b1320 !important;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+.sd-overview-scroll > .sd-page {
+    height: 100%;
+    min-height: 0;
+    padding: 4px clamp(10px, 1.4vw, 20px) 8px !important;
+}
+.sd-overview-scroll .sd-context {
+    padding: 2px 6px !important;
+    margin-bottom: 4px !important;
+}
+
+/* Outer Shell: R = 18px, padding = 10px -> Inner Bento R = 12px-14px */
+.jl-shell {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 18px;
+    background: #080e18 !important;
+    border: 1px solid rgba(148, 197, 232, 0.15);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 48px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+}
+
+.jl-statusbar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 12px;
+    border-radius: 11px;
+    background: rgba(11, 19, 31, 0.82);
+    border: 1px solid rgba(148, 197, 232, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(14px);
+}
+.jl-status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #93a8ba;
+}
+.jl-status-chip.is-live { color: #5eead4; }
+.jl-clock-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+}
+.jl-clock-pill span {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    color: #56ccf2;
+}
+.jl-clock-pill strong {
+    font-family: Consolas, monospace;
+    font-size: 14px;
+    color: #f1f7fb;
+    font-variant-numeric: tabular-nums;
+}
+.jl-provider-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: Consolas, monospace;
+    font-size: 10.5px;
+    color: #b8cfe0;
+}
+.jl-provider-chip i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #fb7185;
+}
+.jl-provider-chip i.is-online {
+    background: #38bdf8;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+}
+
+.jl-shell .sd-operations-grid {
+    padding: 2px 0;
+    gap: clamp(10px, 1.3vw, 18px);
+    grid-template-columns: minmax(250px, 1fr) minmax(220px, 1.18fr) minmax(260px, 1fr);
+    align-items: stretch;
+    min-height: 0;
+}
+
+.jl-wing {
+    transition: transform 180ms var(--ease-out);
+    will-change: transform;
+    min-height: 0;
+}
+
+.jl-bento-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 11px;
+    border-radius: 13px;
+    background: linear-gradient(165deg, rgba(16, 26, 41, 0.88), rgba(9, 15, 25, 0.94));
+    border: 1px solid rgba(148, 197, 232, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 26px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(16px);
+}
+
+.jl-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.jl-eyebrow {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: #7cc4e8;
+    text-transform: uppercase;
+}
+.jl-badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.12);
+    color: #94a3b8;
+}
+.jl-badge.is-ok {
+    background: rgba(16, 185, 129, 0.14);
+    color: #5eead4;
+}
+
+.jl-gauges-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.jl-gauge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 7px;
+    border-radius: 9px;
+    background: rgba(6, 12, 20, 0.58);
+    border: 1px solid rgba(148, 197, 232, 0.08);
+}
+.jl-gauge-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.jl-gauge-meta strong {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: #dbeafe;
+}
+.jl-gauge-meta span {
+    font-size: 9.5px;
+    color: #7c93a6;
+}
+
+.jl-vitals-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(148, 197, 232, 0.09);
+}
+.jl-nodes-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    color: #9eb6c8;
+}
+.jl-nodes-count svg { color: #5eead4; flex-shrink: 0; }
+.jl-nodes-count small { font-weight: 400; color: #7e97aa; }
+
+.jl-ghost-btn {
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    border: 1px solid rgba(148, 197, 232, 0.2) !important;
+    background: rgba(19, 34, 52, 0.65) !important;
+    color: #bae6fd !important;
+    font-size: 10px !important;
+}
+
+/* Concentric Segmented Control Track (R = 9px -> Pill R = 6px) */
+.jl-hub-card {
+    flex: 1;
+    min-height: 0;
+}
+.jl-seg-track {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border-radius: 9px;
+    background: rgba(5, 10, 18, 0.78);
+    border: 1px solid rgba(148, 197, 232, 0.11);
+}
+.jl-seg-btn {
+    min-height: 28px !important;
+    padding: 4px 6px !important;
+    border-radius: 6px !important;
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    color: #8ca3b5 !important;
+    background: transparent !important;
+    transition: transform 150ms var(--ease-out), background-color 150ms ease, color 150ms ease !important;
+}
+.jl-seg-btn.is-active,
+.jl-seg-btn[aria-pressed=true] {
+    background: rgba(42, 78, 108, 0.62) !important;
+    color: #f0f9ff !important;
+    box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.22), 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.jl-hub-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+.jl-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.jl-two-col,
+.jl-quick-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+}
+.jl-mini-tile {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 8px !important;
+    border-radius: 8px !important;
+    background: rgba(14, 30, 48, 0.72) !important;
+    border: 1px solid rgba(86, 204, 242, 0.22) !important;
+    color: #e2f1fa !important;
+    font-size: 10.5px !important;
+}
+.jl-mini-tile svg { color: #56ccf2; flex-shrink: 0; }
+.jl-mini-tile em {
+    margin-left: auto;
+    font-style: normal;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #7dd3fc;
+}
+
+.jl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: rgba(10, 18, 30, 0.68);
+    border: 1px solid rgba(148, 197, 232, 0.11);
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+.jl-row.is-disabled {
+    border-color: rgba(248, 113, 113, 0.24);
+    opacity: 0.78;
+}
+.jl-row-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: #e6f0f7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jl-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.jl-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 7px !important;
+    border-radius: 5px !important;
+    border: 1px solid rgba(86, 204, 242, 0.3) !important;
+    background: rgba(14, 116, 144, 0.22) !important;
+    color: #bae6fd !important;
+    font-size: 10px !important;
+    font-weight: 600 !important;
+}
+.jl-switch-pill {
+    min-width: 34px;
+    padding: 2px 6px !important;
+    border-radius: 5px !important;
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+}
+.jl-switch-pill.is-on {
+    background: rgba(16, 185, 129, 0.18) !important;
+    color: #5eead4 !important;
+    border: 1px solid rgba(52, 211, 153, 0.28) !important;
+}
+.jl-switch-pill.is-off {
+    background: rgba(239, 68, 68, 0.18) !important;
+    color: #fda4af !important;
+    border: 1px solid rgba(248, 113, 113, 0.3) !important;
+}
+
+.jl-skills-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+}
+.jl-skill-chip {
+    padding: 6px 8px !important;
+    border-radius: 7px !important;
+    border: 1px solid rgba(148, 197, 232, 0.15) !important;
+    background: rgba(12, 22, 36, 0.72) !important;
+    color: #dceaf5 !important;
+    font-size: 10.5px !important;
+    text-align: left !important;
+}
+.jl-skill-chip.is-selected {
+    border-color: rgba(86, 204, 242, 0.55) !important;
+    background: rgba(14, 116, 144, 0.28) !important;
+}
+.jl-skill-popover {
+    padding: 8px 9px;
+    border-radius: 9px;
+    background: rgba(8, 20, 34, 0.9);
+    border: 1px solid rgba(86, 204, 242, 0.32);
+    transform-origin: top center;
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+    @starting-style {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+.jl-skill-popover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+.jl-skill-popover-head strong { font-size: 11px; color: #7dd3fc; }
+.jl-skill-popover-head > div { display: flex; gap: 4px; }
+.jl-skill-popover p { margin: 0 0 3px; font-size: 10.5px; color: #cbd5e1; line-height: 1.4; }
+.jl-skill-popover small { display: block; font-size: 10px; color: #5eead4; }
+.jl-hint { margin: 4px 2px; font-size: 10.5px; color: #7c93a6; }
+
+/* Center 3D Stage + Nested Spatial Dock */
+.jl-center-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+.jl-reactor-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.jl-reactor-label {
+    position: absolute;
+    pointer-events: none;
+    text-align: center;
+    text-shadow: 0 0 20px rgba(56, 189, 248, 0.75);
+}
+.jl-reactor-label h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: 0.28em;
+    color: #f8fafc;
+}
+.jl-reactor-label span {
+    display: block;
+    margin-top: 2px;
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    color: #bae6fd;
+}
+
+/* Juice Lab Nested Pill Dock: R = 12px, padding = 4px -> Button R = 8px */
+.jl-spatial-dock {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: rgba(9, 16, 28, 0.88);
+    border: 1px solid rgba(148, 197, 232, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 26px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(16px);
+}
+.jl-dock-primary,
+.jl-dock-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px !important;
+    padding: 5px 10px !important;
+    border-radius: 8px !important;
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}
+.jl-dock-primary {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.9), rgba(3, 105, 161, 0.9)) !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(14, 165, 233, 0.3);
+}
+.jl-dock-btn {
+    background: rgba(17, 29, 45, 0.72) !important;
+    border: 1px solid rgba(148, 197, 232, 0.14) !important;
+    color: #cde4f5 !important;
+}
+
+.jl-session-card {
+    flex: 1;
+    min-height: 0;
+}
+.jl-session-card .sd-session-body {
+    flex: 1;
+    min-height: 90px;
+    max-height: min(36dvh, 295px);
+}
+
+.jl-command-bar {
+    padding: 6px 8px !important;
+    border-radius: 12px !important;
+    background: rgba(9, 16, 28, 0.92) !important;
+    border: 1px solid rgba(148, 197, 232, 0.18) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 -8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+.jl-command-bar .sd-command-controls button {
+    min-height: 34px !important;
+    min-width: 34px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(148, 197, 232, 0.16) !important;
+    background: rgba(16, 28, 44, 0.8) !important;
+    transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease !important;
+}
+
+/* Emil Kowalski: responsive tactile press & pointer-gated hover */
+.spark-dashboard button:active:not(:disabled) {
+    transform: scale(0.97) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+    .jl-dock-btn:hover:not(:disabled),
+    .jl-pill-btn:hover:not(:disabled),
+    .jl-mini-tile:hover:not(:disabled),
+    .jl-skill-chip:hover:not(:disabled),
+    .jl-ghost-btn:hover:not(:disabled) {
+        background: rgba(32, 58, 86, 0.82) !important;
+        border-color: rgba(125, 211, 252, 0.45) !important;
+    }
+    .jl-dock-primary:hover:not(:disabled) {
+        filter: brightness(1.08);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .jl-wing,
+    .jl-skill-popover {
+        transition: none !important;
+        transform: none !important;
+    }
+}

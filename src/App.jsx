@@ -1816,14 +1816,32 @@ function App() {
     const openExperience = async (experience) => {
         if(experienceBusy)return;
         setExperienceBusy(experience);
-        const experienceLabel = {holo:'HOLO Deck',brain:'Neural Atlas',obsidian:'Obsidian',whatsapp:'WhatsApp'}[experience] || 'workspace';
+        const experienceLabel = {holo:'HOLO 3D + Hands',brain:'3D Brain Graph',obsidian:'Obsidian',graphify:'Graphify',graphiti:'Graphiti',hermes:'Hermes',whatsapp:'WhatsApp'}[experience] || 'workspace';
         setExperienceMessage('Opening '+experienceLabel+'…');
+        if (experience === 'holo' || experience === 'brain') {
+            try {
+                const res = await ipcRenderer?.invoke('spark:spatial-launch', experience);
+                setExperienceMessage(res?.reused ? `${experienceLabel} focused.` : `${experienceLabel} opened in a spatial window.`);
+            } catch (error) {
+                setExperienceMessage(String(error?.message || `Could not launch ${experienceLabel}.`));
+            } finally {
+                setExperienceBusy('');
+            }
+            return;
+        }
         try {
             const result=await ipcRenderer.invoke('spark:open-experience',experience);
             setExperienceMessage(result.reused?'Existing experience focused.':'Experience opened. Its original controls are now available.');
         } catch (error) {
             setExperienceMessage(String(error?.message||'Experience launch failed. Run npm run setup:experiences and check Python installation.'));
         } finally {setExperienceBusy('');}
+    };
+
+    const launchArHud = () => {
+        ipcRenderer?.send('window-fullscreen');
+        setIsHandTrackingEnabled(true);
+        setShowWorkspace(false);
+        setVoiceRequested(true);
     };
 
     return (
@@ -2036,14 +2054,17 @@ function App() {
                     <button type="button" onClick={() => openExperience('holo')} className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-900/40">
                         <Hand size={14} /> HOLO 3D + Hands
                     </button>
+                    <button type="button" onClick={() => openExperience('brain')} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        3D Brain Graph
+                    </button>
+                    <button type="button" onClick={launchArHud} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
+                        AR HUD Fullscreen
+                    </button>
                     <button type="button" onClick={() => openExperience('whatsapp')} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
                         WhatsApp Live
                     </button>
                     <button type="button" onClick={() => { setWorkspaceNavigation({ screen: 'Integrations', ts: Date.now() }); setShowWorkspace(true); }} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
                         Telegram Bot
-                    </button>
-                    <button type="button" onClick={() => openExperience('brain')} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
-                        3D Brain Atlas
                     </button>
                     <button type="button" onClick={() => openExperience('obsidian')} className="flex items-center gap-1.5 rounded-lg border border-cyan-700/50 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40">
                         Obsidian Vault
@@ -2179,6 +2200,7 @@ function App() {
                     onMic: toggleMute, sessionReady: liveState.state === 'connected',
                 }}
                 onCockpit={() => {setShowWorkspace(false);setVoiceRequested(true);}}
+                onArHud={launchArHud}
                 onSettings={() => setShowSettings(true)} onExperiences={() => setShowExperiences(true)}
                 onMiniBot={() => toggleMiniBot(true)}
                 onOpenExperience={openExperience}
@@ -2253,43 +2275,86 @@ function App() {
             {showExperiences && createPortal(
                 <section id="spark-experience-panel" className="spark-experience-panel" role="region" aria-label="SPARK experiences" style={{WebkitAppRegion:'no-drag'}}>
                     <div className="spark-panel-heading">
-                        <h2>Experience Library</h2>
-                        <button type="button" aria-label="Close experience deck" className="spark-close" onClick={()=>setShowExperiences(false)}><X size={18}/></button>
+                        <div>
+                            <span className="spark-eyebrow">EXPERIENCE HUB</span>
+                            <h2>Spatial &amp; Enterprise Deck</h2>
+                        </div>
+                        <button type="button" aria-label="Close experience deck" className="spark-close" onClick={()=>setShowExperiences(false)}><X size={16}/></button>
                     </div>
-                    <div className="spark-experience-cards">
-                        <button type="button" className="spark-experience-card spark-brain" onClick={()=>{setShowSparkData(true);setShowExperiences(false);}}>
-                            <span className="spark-exp-symbol">◉</span><span className="spark-exp-subtitle">YOUR LOCAL RECORDS</span>
-                            <strong>SPARK</strong><small>VAYU · VYNDI OS · VAOS · Personal · local records</small>
-                            <em>OPEN RECORDS →</em>
-                        </button>
-                        <button type="button" className="spark-experience-card spark-core" onClick={activateSparkCore}
-                            title="Open the voice cockpit">
-                            <span className="spark-exp-symbol">✦</span><span className="spark-exp-subtitle">ASSISTANT CONTROL CENTER</span>
-                            <strong>SPARK CORE</strong><small>SPARK voice · CAD · browser · Kasa · printers · face lock</small>
-                            <em>ACTIVATE CORE →</em>
-                        </button>
-                        {[
-                            {label:'VAOS', request:{action:'open'}},
-                            {label:'VYNDI OS', request:{action:'open-portal', portal:'vyndi-os'}},
-                            {label:'VEDM', request:{action:'open-portal', portal:'vedm'}},
-                        ].map(({label, request}) => (
-                            <button key={label} type="button" className="spark-experience-card spark-core"
-                                onClick={async () => {
-                                    if (!ipcRenderer) {
-                                        setExperienceMessage('Open the SPARK desktop app to use the portal.');
-                                        return;
-                                    }
-                                    setExperienceMessage(`Opening ${label}…`);
-                                    try {
-                                        await ipcRenderer.invoke('spark:jarvis', request);
-                                        setExperienceMessage(`${label} opened in a separate SPARK window.`);
-                                    } catch {
-                                        setExperienceMessage(`Could not open ${label}. Check the connection and try again.`);
-                                    }
-                                }}>
-                                <strong>{label}</strong><em>OPEN PORTAL</em>
+                    <div className="spark-bento-group">
+                        <span className="spark-bento-label">Spatial 3D &amp; Local Knowledge</span>
+                        <div className="spark-experience-cards">
+                            <button type="button" className="spark-experience-card spark-core" disabled={Boolean(experienceBusy)} onClick={() => openExperience('holo')}>
+                                <span className="spark-exp-subtitle">CAMERA HAND GESTURES · :4890</span>
+                                <strong>HOLO 3D + Hands</strong>
+                                <small>Manipulate local files and 3D cards with pinch &amp; hand tracking</small>
+                                <em>LAUNCH 3D →</em>
                             </button>
-                        ))}
+                            <button type="button" className="spark-experience-card spark-brain" disabled={Boolean(experienceBusy)} onClick={() => openExperience('brain')}>
+                                <span className="spark-exp-subtitle">WEBGL ATLAS · :4891</span>
+                                <strong>3D Brain Graph</strong>
+                                <small>Explore 33,738+ repository &amp; vault knowledge nodes in 3D</small>
+                                <em>OPEN ATLAS →</em>
+                            </button>
+                            <button type="button" className="spark-experience-card spark-core" onClick={() => { setShowExperiences(false); launchArHud(); }}>
+                                <span className="spark-exp-subtitle">FULLSCREEN HEAD-UP DISPLAY</span>
+                                <strong>AR HUD Cockpit</strong>
+                                <small>Immersive fullscreen neural universe with live hand cursor</small>
+                                <em>ENTER HUD →</em>
+                            </button>
+                            <button type="button" className="spark-experience-card spark-brain" disabled={Boolean(experienceBusy)} onClick={() => openExperience('obsidian')}>
+                                <span className="spark-exp-subtitle">MARKDOWN VAULT · :4723</span>
+                                <strong>Obsidian Vault</strong>
+                                <small>Local knowledge vault browser and linked graph</small>
+                                <em>OPEN VAULT →</em>
+                            </button>
+                            <button type="button" className="spark-experience-card spark-brain" onClick={()=>{setShowSparkData(true);setShowExperiences(false);}}>
+                                <span className="spark-exp-subtitle">UNIFIED RECORDS</span>
+                                <strong>SPARK Local Records</strong>
+                                <small>VAYU · VYNDI OS · VAOS · Personal local records</small>
+                                <em>OPEN RECORDS →</em>
+                            </button>
+                            <button type="button" className="spark-experience-card spark-core" onClick={activateSparkCore} title="Open the voice cockpit">
+                                <span className="spark-exp-subtitle">NEURAL WORKBENCH</span>
+                                <strong>SPARK Voice Core</strong>
+                                <small>Gemini Live voice · 3D CAD · browser · smart lights · printers</small>
+                                <em>ACTIVATE CORE →</em>
+                            </button>
+                        </div>
+                    </div>
+                    <div className="spark-bento-group">
+                        <span className="spark-bento-label">Governed Enterprise Portals &amp; Messaging</span>
+                        <div className="spark-experience-cards spark-experience-cards-compact">
+                            {[
+                                {label:'VAOS', sub:'Factory & Operations', request:{action:'open'}},
+                                {label:'VYNDI OS', sub:'Read-only · No camera', request:{action:'open-portal', portal:'vyndi-os'}},
+                                {label:'VEDM', sub:'Enterprise Data', request:{action:'open-portal', portal:'vedm'}},
+                            ].map(({label, sub, request}) => (
+                                <button key={label} type="button" className="spark-experience-card spark-core"
+                                    onClick={async () => {
+                                        if (!ipcRenderer) {
+                                            setExperienceMessage('Open the SPARK desktop app to use the portal.');
+                                            return;
+                                        }
+                                        setExperienceMessage(`Opening ${label}…`);
+                                        try {
+                                            await ipcRenderer.invoke('spark:jarvis', request);
+                                            setExperienceMessage(`${label} opened in a separate SPARK window.`);
+                                        } catch {
+                                            setExperienceMessage(`Could not open ${label}. Check the connection and try again.`);
+                                        }
+                                    }}>
+                                    <span className="spark-exp-subtitle">{sub}</span>
+                                    <strong>{label}</strong>
+                                    <em>OPEN PORTAL →</em>
+                                </button>
+                            ))}
+                            <button type="button" className="spark-experience-card spark-core" disabled={Boolean(experienceBusy)} onClick={() => openExperience('whatsapp')}>
+                                <span className="spark-exp-subtitle">ISOLATED SESSION</span>
+                                <strong>WhatsApp Live</strong>
+                                <em>OPEN CHAT →</em>
+                            </button>
+                        </div>
                     </div>
                     <p role="status" className="spark-exp-status">{experienceMessage}</p>
                 </section>,document.body
