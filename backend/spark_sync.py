@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from spark_productivity import WorkbenchError
+from spark_bridge_switches import BridgeSwitchStore
 
 # Closed host policy: new MCP tools are never automatically scheduled.
 READS = {
@@ -36,8 +37,9 @@ def safe_data(value, depth=0):
 
 
 class IntegrationSync:
-    def __init__(self, root, integrations, *, clock=time.time, local=None, authorized=lambda:True):
+    def __init__(self, root, integrations, *, clock=time.time, local=None, authorized=lambda:True, bridge_switches=None):
         self.root=Path(root)/'integration-sync'
+        self.bridge_switches = bridge_switches or BridgeSwitchStore(Path(root) / 'bridge-switches.json')
         self.integrations=integrations
         self.clock=clock
         self.local=local
@@ -99,10 +101,13 @@ class IntegrationSync:
         rows=[]
         for service,tool,mode in planned:
             row=stored.get(service+'/'+tool,{})
+            bridge_enabled = self.bridge_switches.is_enabled(service)
+            state_val = 'disabled' if not bridge_enabled else row.get('state','waiting')
+            error_val = 'Disabled by bridge kill switch.' if not bridge_enabled else row.get('error')
             rows.append({'id':service+'/'+tool,'service':service,'tool':tool,'mode':mode,
-                'state':row.get('state','waiting'),'last_success':row.get('last_success'),
+                'state':state_val,'bridge_enabled':bridge_enabled,'last_success':row.get('last_success'),
                 'last_attempt':row.get('last_attempt'),'next_due':row.get('next_due'),
-                'version':row.get('version',0),'error':row.get('error'),
+                'version':row.get('version',0),'error':error_val,
                 'stale':not row.get('last_success') or self.clock()-row['last_success']>2*max(settings['interval_seconds'],900 if service=='vaos-jarvis' else 0)})
         return {**settings,'running':self.lock.locked() or bool(self.task and not self.task.done()),'scope':'read-only local snapshots while Spark is open',
                 'limit':'Existing bounded readers only: recent items or reference data; not full account backups.',
@@ -111,6 +116,8 @@ class IntegrationSync:
     def cached(self,identity):
         allowed={s+'/'+t for s,t,_ in self.plan()}
         if identity not in allowed: raise WorkbenchError('Select a connected synchronization source.')
+        service = identity.split('/', 1)[0]
+        self.bridge_switches.require_enabled(service, WorkbenchError)
         with self.db() as db: row=db.execute('SELECT body,last_success,state FROM snapshots WHERE id=?',(identity,)).fetchone()
         return {'id':identity,'data':json.loads(row['body']) if row and row['body'] else None,
                 'last_success':row['last_success'] if row else None,'state':row['state'] if row else 'waiting',
@@ -121,7 +128,7 @@ class IntegrationSync:
         allowed={s+'/'+t for s,t,_ in self.plan()}; hits=[]
         with self.db() as db:
             for row in db.execute('SELECT id,service,body,last_success,state FROM snapshots WHERE body IS NOT NULL'):
-                if row['id'] not in allowed: continue
+                if row['id'] not in allowed or not self.bridge_switches.is_enabled(row['service']): continue
                 text=row['body']; index=text.lower().find(query.strip().lower())
                 if index>=0: hits.append({'id':row['id'],'service':row['service'],'last_success':row['last_success'],
                     'state':row['state'],'snippet':text[max(0,index-100):index+500],'untrusted_source':True})
@@ -138,6 +145,12 @@ class IntegrationSync:
                   'google-drive': 'files', 'google-tasks': 'tasks'}
         for service in fields:
             registered_service = 'google-calendar' if service == 'google-tasks' else service
+            if not self.bridge_switches.is_enabled(registered_service):
+                sources[service] = {
+                    'state': 'disabled',
+                    'message': 'Disabled by bridge kill switch.',
+                }
+                continue
             selected_tool = 'google_tasks_briefing' if service == 'google-tasks' else 'google_daily_briefing'
             rows = [item for item in status['sources'] if item['service'] == registered_service]
             item = next((row for row in rows
@@ -187,6 +200,7 @@ class IntegrationSync:
                 'read_only': True}
 
     async def pull(self,service,tool):
+        self.bridge_switches.require_enabled(service, WorkbenchError)
         if service=='obsidian': return await asyncio.to_thread(self.local)
         if service=='connections':
             from spark_connectivity import Connectivity
@@ -211,6 +225,7 @@ class IntegrationSync:
         async with self.lock:
             for service,tool,mode in self.plan():
                 if services is not None and service not in services: continue
+                if not self.bridge_switches.is_enabled(service): continue
                 if self.closed or not self.authorized() or (not force and not self.settings()['enabled']): break
                 identity=service+'/'+tool; now=self.clock()
                 with self.db() as db: old=db.execute('SELECT * FROM snapshots WHERE id=?',(identity,)).fetchone()

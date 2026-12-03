@@ -36,6 +36,7 @@ from spark_inference_telemetry import Telemetry, TelemetryError
 from spark_inference_backends import (InferenceBackends, BackendError,
                                       IMPLEMENTED_ENGINES)
 from spark_obsidian_integration import obsidian
+from spark_bridge_switches import BridgeSwitchStore
 from spark_investigator import (
     ApprovedFileDrafter,
     CognitiveTaskTracker,
@@ -194,10 +195,11 @@ class Workbench:
     def __init__(self, workspace, integrations=None):
         self.productivity = Productivity(workspace.skills.root.parent, workspace.skills)
         self.office = Office(self.productivity)
-        self.integrations = integrations or Integrations(audit_dir=workspace.skills.root.parent/'integrations')
+        self.bridge_switches = BridgeSwitchStore(workspace.skills.root.parent / 'bridge-switches.json')
+        self.integrations = integrations or Integrations(audit_dir=workspace.skills.root.parent/'integrations', bridge_switches=self.bridge_switches)
         self.sync = IntegrationSync(workspace.skills.root.parent,
-            Integrations(config=getattr(self.integrations,'config',None),audit_dir=workspace.skills.root.parent/'integrations'),local=obsidian.snapshot)
-        self.intelligence = Intelligence(workspace,integrations=self.integrations)
+            Integrations(config=getattr(self.integrations,'config',None),audit_dir=workspace.skills.root.parent/'integrations', bridge_switches=self.bridge_switches),local=obsidian.snapshot, bridge_switches=self.bridge_switches)
+        self.intelligence = Intelligence(workspace,integrations=self.integrations, bridge_switches=self.bridge_switches)
         self.vayu = VayuExports(workspace,self.productivity,None)
         self.digest = DigestEngine(workspace.skills.root.parent, self.sync)
         self.messaging = MessagingHub(workspace.skills.root.parent,
@@ -213,7 +215,10 @@ class Workbench:
         self.proactive = ProactiveAgent(workspace.skills.root.parent)
         self.proactive.register_executor(
             "search.obsidian", "obsidian-vault",
-            run=lambda detail: {"matches": obsidian.search(detail, limit=5)},
+            run=lambda detail: (
+                self.bridge_switches.require_enabled("obsidian", ProactiveError)
+                or {"matches": obsidian.search(detail, limit=5)}
+            ),
             undo=lambda payload: None)  # read-only effect: nothing to reverse
         self.proactive.register_executor(
             "search.snapshots", "workbench",
@@ -254,8 +259,11 @@ class Workbench:
             if isinstance(payload, str) and payload else []))
         self.agent_runtime.register(Tool(
             "obsidian.search",
-            lambda payload: obsidian.search(str(payload), limit=5)
-            if isinstance(payload, str) and payload else []))
+            lambda payload: (
+                obsidian.search(str(payload), limit=5)
+                if self.bridge_switches.is_enabled("obsidian") and isinstance(payload, str) and payload
+                else []
+            )))
         # Capabilities 13-16: connector catalog, evaluations, telemetry and
         # unified backend description. All new connectors start disabled.
         self.connectors = ConnectorCatalog(workspace.skills.root.parent)
@@ -341,6 +349,8 @@ class Workbench:
 
     def _obsidian_docs(self, query):
         """Saved vault notes only; never writes or fetches remote content."""
+        if not self.bridge_switches.is_enabled("obsidian"):
+            return []
         from spark_deep_research import SourceDoc
         try:
             matches = obsidian.search(query, limit=10)
@@ -354,6 +364,8 @@ class Workbench:
 
     async def _hub(self, action, payload):
         """Network-capable hub calls run off the event loop; errors stay mine."""
+        if action in ("hub_configure", "hub_approve", "hub_send", "hub_receive"):
+            self.bridge_switches.require_enabled(payload.get("channel"), WorkbenchError)
         notifier = {"hub_configure": lambda: self.messaging.configure(
                         payload["channel"], payload["config"]),
                     "hub_disconnect": lambda: self.messaging.disconnect(payload["channel"]),
@@ -399,8 +411,10 @@ class Workbench:
             except ValueError as error:
                 raise WorkbenchError(str(error)) from None
         if action == 'knowledge_notes':
+            self.bridge_switches.require_enabled('obsidian', WorkbenchError)
             return await asyncio.to_thread(obsidian.search, text(payload['query'], 200), 20)
         if action == 'knowledge_note':
+            self.bridge_switches.require_enabled('obsidian', WorkbenchError)
             return {'text': (await asyncio.to_thread(obsidian.read, text(payload['path'], 300)))[:20000]}
         if action in ('publish_vayu_snapshot','unpublish_vayu_snapshot'):
             try:
@@ -630,9 +644,10 @@ class Workbench:
             # LearningError is a ValueError subclass; both stay workbench-shaped.
             raise WorkbenchError(str(error)) from None
 
-    @staticmethod
-    def _safe_obsidian_search(ctx):
+    def _safe_obsidian_search(self, ctx):
         """Bounded read-only vault search used as a skill operation."""
+        if not self.bridge_switches.is_enabled("obsidian"):
+            return []
         payload = ctx.get("q") if isinstance(ctx, dict) else None
         try:
             return [match.get("path") for match in
@@ -739,6 +754,7 @@ class Workbench:
             if action == "agents_runs":
                 return self.agent_runtime.runs(data["adapter"] or None,
                                                limit=int(data["limit"] or 20))
+            self.bridge_switches.require_enabled("langgraph", WorkbenchError)
             if action == "agents_codeact":
                 result = self.agent_runtime.codeact.evaluate(data["code"], {})
                 key = self.agent_runtime.record_run("codeact", data["code"],
@@ -817,6 +833,7 @@ class Workbench:
                 "source_time": None}
 
     def _connector_obsidian_page(self, cursor, limit):
+        self.bridge_switches.require_enabled("obsidian", ConnectorError)
         query = cursor or ""
         try:
             matches = obsidian.search(query, limit=max(1, int(limit)))
@@ -1021,6 +1038,8 @@ class Workbench:
 
     def _investigator_action(self, action, project, data):
         try:
+            if action in ("project_memory_remember", "project_memory_list", "project_memory_update", "project_memory_export"):
+                self.bridge_switches.require_enabled("llm_wiki", WorkbenchError)
             if action == "project_memory_remember":
                 return self.project_memory.remember(
                     project,

@@ -14,6 +14,7 @@ from .skills import InstructionalSkills
 from .policy import Improvements
 from .models import Models
 from .semantic import SemanticIndex
+from spark_bridge_switches import BridgeSwitchStore
 
 ACTION_KEYS = {
     'agent_snapshot': set(), 'agent_create': {'title', 'plan'},
@@ -45,9 +46,10 @@ ACTION_KEYS = {
 
 
 class Intelligence:
-    def __init__(self, workspace, *, integrations=None):
+    def __init__(self, workspace, *, integrations=None, bridge_switches=None):
         self.workspace = workspace
         self.integrations=integrations
+        self.bridge_switches = bridge_switches or BridgeSwitchStore(workspace.skills.root.parent / 'bridge-switches.json')
         self.runtime = None
         self.worker = None
         self.memory = None
@@ -136,6 +138,12 @@ class Intelligence:
         return job
 
     async def execute(self, action, project, payload):
+        if action in ('agent_run', 'agent_resume', 'agent_schedule', 'agent_continue', 'agent_plan') or (
+            action == 'agent_scheduler' and isinstance(payload, dict) and payload.get('enabled') is True
+        ):
+            self.bridge_switches.require_enabled('autonomy', PolicyError)
+        if action == 'task_rag_generate':
+            self.bridge_switches.require_enabled('llm_wiki', PolicyError)
         runtime = self._runtime()
         if action in ('intelligence_versions','intelligence_compatibility','intelligence_releases'):
             from .upgrades import versions,compatibility,releases
@@ -302,8 +310,9 @@ class Intelligence:
     async def _monitor(self):
         while self.runtime._get('setting','system','scheduler')['enabled']:
             try:
-                await self.runtime.tick()
-                self.last_tick=time.time()
+                if self.bridge_switches.is_enabled('autonomy'):
+                    await self.runtime.tick()
+                    self.last_tick=time.time()
             except Exception:
                 self.monitor_error='Scheduler stopped after an error; inspect jobs and explicitly re-enable after recovery'
                 return

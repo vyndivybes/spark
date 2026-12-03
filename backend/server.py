@@ -2454,6 +2454,7 @@ def session_pc_access(sid, data):
 
 
         trusted and SETTINGS.get('pc_autonomy_enabled') is True
+        and spark_workbench.bridge_switches.is_enabled('autonomy')
 
 
 
@@ -2502,6 +2503,7 @@ def session_jarvis_access(sid, data):
 
 
     return JarvisClient(enabled=lambda: bool(trusted
+        and spark_workbench.bridge_switches.is_enabled('vaos')
 
 
 
@@ -2686,6 +2688,9 @@ async def start_telegram_worker():
 
 
     global spark_telegram_worker
+    if not spark_workbench.bridge_switches.is_enabled("telegram"):
+        print("[SPARK] Telegram bridge switch is OFF; long-polling worker stays stopped.")
+        return
 
 
 
@@ -3110,13 +3115,16 @@ from spark_status_routes import telegram_status_payload, create_health_router
 
 
 def _telegram_status_payload():
-
-
-
     """Non-secret Telegram health for the local cockpit and HTTP status."""
-
-
-
+    if not spark_workbench.bridge_switches.is_enabled("telegram"):
+        return {
+            "ok": True,
+            "configured": False,
+            "state": "disabled",
+            "polling": False,
+            "transport": "long_polling",
+            "message": "Telegram is disabled by its bridge kill switch.",
+        }
     return telegram_status_payload(spark_telegram_worker)
 
 
@@ -3155,10 +3163,20 @@ async def telegram_status():
 
 from spark_model_governance import ModelGovernanceStore
 
+
+async def _on_bridge_toggle(bridge_id: str, enabled: bool) -> None:
+    if bridge_id == "telegram":
+        if enabled:
+            await start_telegram_worker()
+        else:
+            await stop_telegram_worker()
+
+
 app.include_router(create_health_router(
     status,
     inference_journal=_SPARK_WORKSPACE_ROOT / "production-execution.sqlite3",
     governance_store=ModelGovernanceStore(_SPARK_WORKSPACE_ROOT / "model-governance.sqlite3"),
+    on_bridge_toggle=_on_bridge_toggle,
 ))
 
 
@@ -3418,6 +3436,9 @@ async def pc_optimizer_action(sid, data):
             raise ValueError('Reconnect the Spark desktop workspace and unlock face lock if enabled.')
 
 
+
+        if data.get('action') in ('scan', 'cleanup'):
+            spark_workbench.bridge_switches.require_enabled('pc_optimization', ValueError)
 
         if data.get('action') == 'scan':
 
@@ -3856,6 +3877,8 @@ async def workspace_action(sid, data):
 
 
         elif action in ('pc_task_prepare','pc_task_run','pc_task_history'):
+            if action in ('pc_task_prepare', 'pc_task_run'):
+                spark_workbench.bridge_switches.require_enabled('autonomy', WorkbenchError)
 
 
 
@@ -3888,6 +3911,8 @@ async def workspace_action(sid, data):
 
 
         elif isinstance(action, str) and action in FILE_ORGANIZER_ACTIONS:
+            if action in ('organize_apply', 'organize_undo'):
+                spark_workbench.bridge_switches.require_enabled('autonomy', FileOrganizerError)
 
 
 
@@ -3924,8 +3949,10 @@ async def workspace_action(sid, data):
 
 
         else:
-
-
+            if action in ('list_holo_notes', 'publish_holo_note'):
+                spark_workbench.bridge_switches.require_enabled('holo_files', WorkspaceError)
+            if action in ('saee_autonomy_configure', 'saee_autonomy_goal', 'saee_autonomy_cycle'):
+                spark_workbench.bridge_switches.require_enabled('autonomy', WorkspaceError)
 
             result = await asyncio.to_thread(spark_workspace.execute,action,project,payload)
 

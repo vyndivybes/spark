@@ -269,7 +269,13 @@ export default function DashboardHome({
                 <span className="jl-row-title">{item.label}</span>
                 <div className="jl-row-actions">
                     {onOpen && (
-                        <button type="button" className="jl-pill-btn" onClick={onOpen}>
+                        <button
+                            type="button"
+                            className="jl-pill-btn"
+                            disabled={!item.enabled}
+                            title={!item.enabled ? `${item.label} is disabled — toggle ON first` : undefined}
+                            onClick={onOpen}
+                        >
                             {openLabel}
                             <ExternalLink size={10} />
                         </button>

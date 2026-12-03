@@ -181,21 +181,58 @@ function startPythonBackend() {
 }
 
 app.whenReady().then(async () => {
+    const dataRoot = process.env.SPARK_WORKSPACE_DATA_ROOT || path.join(
+        process.env.LOCALAPPDATA || path.join(require('node:os').homedir(),'.spark'),
+        'SPARK','workspace');
+    const BRIDGE_MAP = {
+        vaos: ['vaos', 'VAOS'],
+        'vaos-jarvis': ['vaos', 'VAOS'],
+        'vyndi-os': ['vyndi_os', 'VYNDI OS'],
+        vyndi_os: ['vyndi_os', 'VYNDI OS'],
+        vedm: ['vedm', 'VEDM'],
+        whatsapp: ['whatsapp', 'WhatsApp'],
+        obsidian: ['obsidian', 'Obsidian'],
+        graphify: ['graphify', 'Graphify'],
+        graphiti: ['graphiti', 'Graphiti'],
+        gmail: ['gmail', 'Gmail'],
+        'google-drive': ['gdrive', 'Google Drive'],
+        gdrive: ['gdrive', 'Google Drive'],
+        holo: ['holo_files', 'Holo PC Files'],
+        holo_files: ['holo_files', 'Holo PC Files'],
+        brain: ['brain_graph', 'Brain Graph'],
+        brain_graph: ['brain_graph', 'Brain Graph'],
+    };
+    function assertBridgeEnabled(target) {
+        const mapped = BRIDGE_MAP[String(target || '').toLowerCase()];
+        if (!mapped) return;
+        const [bridgeId, label] = mapped;
+        try {
+            const raw = require('node:fs').readFileSync(path.join(dataRoot, 'bridge-switches.json'), 'utf8');
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed[bridgeId] && parsed[bridgeId].enabled === false) {
+                throw new Error(`${label} is disabled by its bridge kill switch.`);
+            }
+        } catch (err) {
+            if (err && String(err.message || '').includes('bridge kill switch')) throw err;
+        }
+    }
+
     whatsappWindow=createWhatsAppWindow({BrowserWindow});
     businessPortals=createBusinessPortals({BrowserWindow,session});
     jarvisBridge=createJarvisBridge({BrowserWindow,session,token:workspaceToken,origin:process.env.SPARK_VAOS_URL,
-        businessRead:id=>businessPortals.read(id),whatsappStatus:()=>whatsappWindow.status(),
-        whatsappRead:args=>whatsappWindow.readChats(args)});
+        businessRead:id=>{assertBridgeEnabled(id); return businessPortals.read(id);},
+        whatsappStatus:()=>{assertBridgeEnabled('whatsapp'); return whatsappWindow.status();},
+        whatsappRead:args=>{assertBridgeEnabled('whatsapp'); return whatsappWindow.readChats(args);}});
     jarvisBridgeUrl=await jarvisBridge.listen();
     ipcMain.handle('spark:jarvis',async(event,request)=>{
         if(!trustedWorkspaceSender(event,mainWindow,path.join(__dirname,'../dist/index.html'),process.env.NODE_ENV!=='production'))
             throw Error('Jarvis access requires the root SPARK cockpit.');
         switch(request?.action){
-            case 'open-portal':return businessPortals.open(request.portal);
-            case 'read-portal':return businessPortals.read(request.portal);
-            case 'open':return jarvisBridge.open();
-            case 'status':return jarvisBridge.status();
-            case 'ask':return jarvisBridge.ask(request.question);
+            case 'open-portal': assertBridgeEnabled(request.portal); return businessPortals.open(request.portal);
+            case 'read-portal': assertBridgeEnabled(request.portal); return businessPortals.read(request.portal);
+            case 'open': assertBridgeEnabled('vaos'); return jarvisBridge.open();
+            case 'status': assertBridgeEnabled('vaos'); return jarvisBridge.status();
+            case 'ask': assertBridgeEnabled('vaos'); return jarvisBridge.ask(request.question);
             case 'disconnect':return jarvisBridge.disconnect();
             default:throw Error('Unknown Jarvis operation.');
         }
@@ -259,9 +296,6 @@ app.whenReady().then(async () => {
             throw new Error('Workspace access requires the root SPARK cockpit.');
         return workspaceToken;
     });
-    const dataRoot = process.env.SPARK_WORKSPACE_DATA_ROOT || path.join(
-        process.env.LOCALAPPDATA || path.join(require('node:os').homedir(),'.spark'),
-        'SPARK','workspace');
     const reaPreview=createReaPreview({BrowserWindow,session,root:dataRoot,recipeFile:resolveResource('backend','spark_rea_notes.html'),blueprintFile:resolveResource('backend','spark_rea_app.html')});
     ipcMain.handle('spark:rea-preview',async(event,request)=>{
         if(!trustedWorkspaceSender(event,mainWindow,path.join(__dirname,'../dist/index.html'),process.env.NODE_ENV!=='production'))
@@ -279,6 +313,7 @@ app.whenReady().then(async () => {
         const root = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
         if(!trustedWorkspaceSender(event, mainWindow, path.join(__dirname, '../dist/index.html'), process.env.NODE_ENV!=='production'))
             throw Error('Node inventory requires the SPARK cockpit.');
+        assertBridgeEnabled(request?.source || 'graphify');
         return readCockpitNodes(root, {dataRoot, python: resolvePython()}, request);
     });
     ipcMain.handle('spark:local-records', async event => {
@@ -297,6 +332,7 @@ app.whenReady().then(async () => {
     ipcMain.handle('spark:open-experience',async(event,name)=>{
         if(!mainWindow||event.sender.id!==mainWindow.webContents.id)
             throw new Error('Experience launch is only available from the SPARK cockpit.');
+        assertBridgeEnabled(name);
         return name==='whatsapp' ? whatsappWindow.open() : experienceManager.open(name);
     });
 
@@ -307,6 +343,7 @@ app.whenReady().then(async () => {
         if (!['holo', 'brain'].includes(mode)) {
             throw new Error('Unknown spatial mode.');
         }
+        assertBridgeEnabled(mode);
         if (spatialWindows.has(mode) && !spatialWindows.get(mode).isDestroyed()) {
             spatialWindows.get(mode).focus();
             return { opened: true, reused: true, mode };

@@ -49,7 +49,7 @@ def telegram_status_payload(worker):
     return payload
 
 
-def create_health_router(status_provider, *, inference_journal=None, governance_store=None):
+def create_health_router(status_provider, *, inference_journal=None, governance_store=None, on_bridge_toggle=None):
     """Create a read-only FastAPI router exposing /health/details and /providers/health."""
     router = APIRouter()
 
@@ -166,13 +166,22 @@ def create_health_router(status_provider, *, inference_journal=None, governance_
 
     @router.post("/bridges/toggle")
     async def bridges_toggle(payload: dict = Body(default={})):
+        import inspect
         from pathlib import Path
         from spark_bridge_switches import BridgeSwitchStore
         bridge_id = str((payload or {}).get("id") or "").strip()
-        enabled = bool((payload or {}).get("enabled"))
+        if not isinstance((payload or {}).get("enabled"), bool):
+            return JSONResponse({"ok": False, "error": "enabled must be a boolean."}, status_code=400)
+        enabled = bool(payload["enabled"])
         root = Path(inference_journal).parent if inference_journal is not None else Path.home() / ".spark"
         res = BridgeSwitchStore(root / "bridge-switches.json").set_enabled(bridge_id, enabled)
-        return res if res.get("ok") else JSONResponse(res, status_code=400)
+        if not res.get("ok"):
+            return JSONResponse(res, status_code=400)
+        if on_bridge_toggle is not None:
+            maybe_coro = on_bridge_toggle(bridge_id, enabled)
+            if inspect.isawaitable(maybe_coro):
+                await maybe_coro
+        return res
 
     @router.post("/v1/chat/completions")
     async def openai_compat_chat(

@@ -18,10 +18,18 @@ const friendlyName=service=>FRIENDLY_NAMES[service]||service;
 const syncLabels={
     waiting:'Waiting for first sync',failed:'Sync failed',not_configured:'Setup required',
     upgrade_required:'Upgrade required',outdated:'Outdated',invalid:'Invalid snapshot',
+    disabled:'Disabled by kill switch',
 };
 const syncLabel=source=>source.state==='current'
     ? (source.stale?'Stale snapshot':'Up to date')
     : (syncLabels[source.state]||source.state||'Status unavailable');
+const syncGuidance=source=>{
+    if(source.state==='disabled')return 'Re-enable this bridge on the Command dashboard to resume sync.';
+    if(source.state==='current'&&source.stale)return 'Snapshot is older than the sync interval. Click Refresh now — sign-in is still valid.';
+    if(source.state==='outdated')return 'Cached window is from an earlier day. Click Refresh now.';
+    if(source.state==='waiting'&&!source.last_success)return 'Click Refresh now to pull the initial snapshot.';
+    return null;
+};
 
 export default function IntegrationSyncPanel({socket}){
     const [status,setStatus]=useState(null),[notice,setNotice]=useState('Loading synchronization status…');
@@ -69,11 +77,12 @@ export default function IntegrationSyncPanel({socket}){
             <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="text-slate-400"><th className="p-2">Service</th><th className="p-2">Status</th><th className="p-2">Last Sync</th><th className="p-2">Data</th></tr></thead>
                 <tbody>{status.sources.map(source=><tr key={source.id} className="border-t border-white/10"><td className="p-2 font-medium text-slate-100">{friendlyName(source.service)}</td>
                     <td className="p-2">
-                        <span className={source.state==='current'&&!source.stale?'text-emerald-300':'text-amber-300'}>{syncLabel(source)}</span>
+                        <span className={source.state==='current'&&!source.stale?'text-emerald-300':source.state==='disabled'?'text-rose-300':'text-amber-300'}>{syncLabel(source)}</span>
                         {source.error&&<small className="block text-slate-400">{source.error}</small>}
+                        {!source.error&&syncGuidance(source)&&<small className="block text-slate-400">{syncGuidance(source)}</small>}
                         {source.state==='failed'&&source.next_due>0&&<small className="block text-slate-400">Next retry {time(source.next_due)}</small>}
                     </td>
-                    <td className="p-2 text-slate-300">{time(source.last_success)}</td><td className="p-2"><button className={button} disabled={!source.last_success} onClick={()=>request('sync_cached',{id:source.id})}>View</button></td></tr>)}</tbody></table></div>
+                    <td className="p-2 text-slate-300">{time(source.last_success)}</td><td className="p-2"><button className={button} disabled={!source.last_success||source.state==='disabled'} onClick={()=>request('sync_cached',{id:source.id})}>View</button></td></tr>)}</tbody></table></div>
         </>}
         <form className="flex gap-2" onSubmit={e=>{e.preventDefault();request('sync_search',{query});}}>
             <input aria-label="Search synchronized sources" className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 p-2" placeholder="Search pulled notes, references and recent items" value={query} maxLength={200} onChange={e=>setQuery(e.target.value)}/>

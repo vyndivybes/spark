@@ -12,6 +12,7 @@ from spark_productivity import WorkbenchError
 from spark_jarvis import JarvisClient, JARVIS_TOOL
 from spark_business import BusinessClient, BUSINESS_TOOLS
 from spark_google_mcp import GOOGLE_WRITE_TOOLS
+from spark_bridge_switches import BridgeSwitchStore, default_bridge_switches_path
 
 ADAPTERS=('vaos','vyndi-os','vedm','vaos-jarvis','gmail','google-drive','google-calendar','github','slack')
 
@@ -34,13 +35,16 @@ def mcp_result_payload(result):
 
 
 class Integrations:
-    def __init__(self, config=None, *, audit_dir=None):
+    def __init__(self, config=None, *, audit_dir=None, bridge_switches=None):
         self.clients = {}
         self.config = config
         self.breakers = {}
         self.audit = []
         self.audit_dir=Path(audit_dir) if audit_dir is not None else None
-        self.jarvis=JarvisClient(enabled=lambda: True)
+        self.bridge_switches = bridge_switches or BridgeSwitchStore(
+            self.audit_dir.parent / 'bridge-switches.json' if self.audit_dir is not None else default_bridge_switches_path()
+        )
+        self.jarvis=JarvisClient(enabled=lambda: self.bridge_switches.is_enabled('vaos'))
         self.business=BusinessClient(enabled=lambda: True)
 
     def _audit_db(self):
@@ -108,11 +112,25 @@ class Integrations:
                     configured.append({'name':name,'transport':'electron-session','configured':True,
                         'state':'session-managed','read_tools':[tool['name']]})
                     names.add(name)
-        return configured+[{'name':name,'configured':False,'state':'unconnected','read_tools':[],
-                           'setup':'Configure a real authorized MCP endpoint or stdio server under this name in SPARK_MCP_SERVERS, with host-scoped credentials and explicit read_tools. SPARK does not create a duplicate business ledger.'}
-                          for name in ADAPTERS if name not in names]
+        return [
+            {
+                **entry,
+                'bridge_enabled': self.bridge_switches.is_enabled(entry['name']),
+                **(
+                    {'state': 'disabled_by_switch'}
+                    if not self.bridge_switches.is_enabled(entry['name'])
+                    else {}
+                ),
+            }
+            for entry in configured + [
+                {'name':name,'configured':False,'state':'unconnected','read_tools':[],
+                 'setup':'Configure a real authorized MCP endpoint or stdio server under this name in SPARK_MCP_SERVERS, with host-scoped credentials and explicit read_tools. SPARK does not create a duplicate business ledger.'}
+                for name in ADAPTERS if name not in names
+            ]
+        ]
 
     async def execute(self, server, action, args):
+        self.bridge_switches.require_enabled(server, WorkbenchError)
         config = self.catalog()
         if server in BUSINESS_TOOLS and server not in config and self.business.configured():
             tool=BUSINESS_TOOLS[server]
@@ -176,6 +194,7 @@ class Integrations:
             await client.close()
 
     async def restart(self,server,*,approved=False):
+        self.bridge_switches.require_enabled(server, WorkbenchError)
         if approved is not True or not isinstance(server,str) or server not in self.catalog():
             raise WorkbenchError('Explicit approval for a host-configured MCP client is required.')
         client=self.clients.pop(server,None)
