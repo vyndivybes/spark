@@ -1,15 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import {
     Activity,
+    Camera,
+    CameraOff,
+    Search,
     AudioLines,
     ChevronDown,
-    Cpu,
     ExternalLink,
     HelpCircle,
     Mic,
     MicOff,
-    Minimize2,
     Power,
     ShieldCheck,
     Sliders,
@@ -18,19 +19,13 @@ import {
     Watch,
 } from 'lucide-react';
 import ThreeReactorCore from './ThreeReactorCore';
+import {ConversationComposer, ConversationHistory} from './ChatModule';
 
 const pctNum = (value) =>
     typeof value === 'number' && Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 0;
 
 const percentage = (value) =>
     typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(0)}%` : '—';
-
-const senderName = (sender) =>
-    ['user', 'User', 'You'].includes(sender)
-        ? 'You'
-        : ['SPARK', 'Spark', 'assistant'].includes(sender)
-            ? 'SPARK'
-            : sender || 'SPARK';
 
 const glassPod = {
     position: 'relative',
@@ -76,24 +71,24 @@ const SKILLS_CATALOG = [
     },
 ];
 
-const INITIAL_BRIDGES = {
-    vaos: { label: 'VAOS', enabled: true },
-    vyndi_os: { label: 'VYNDI OS', enabled: true },
-    vedm: { label: 'VEDM', enabled: true },
-    whatsapp: { label: 'WhatsApp', enabled: true },
-    telegram: { label: 'Telegram', enabled: true },
-    signal: { label: 'Signal', enabled: true },
-    gmail: { label: 'Gmail', enabled: true },
-    gdrive: { label: 'G Drive', enabled: true },
-    graphiti: { label: 'Graphiti', enabled: true },
-    graphify: { label: 'Graphify', enabled: true },
-    obsidian: { label: 'Obsidian', enabled: true },
-    langgraph: { label: 'LangGraph', enabled: true },
-    llm_wiki: { label: 'LLM-Wiki', enabled: true },
-    holo_files: { label: 'Holo PC Files', enabled: true },
-    brain_graph: { label: 'Brain Graph', enabled: true },
-    pc_optimization: { label: 'PC Optimization', enabled: true },
-    autonomy: { label: 'Autonomy', enabled: true },
+const BRIDGE_LABELS = {
+    vaos: 'VAOS',
+    vyndi_os: 'VYNDI OS',
+    vedm: 'VEDM',
+    whatsapp: 'WhatsApp',
+    telegram: 'Telegram',
+    signal: 'Signal',
+    gmail: 'Gmail',
+    gdrive: 'G Drive',
+    graphiti: 'Graphiti',
+    graphify: 'Graphify',
+    obsidian: 'Obsidian',
+    langgraph: 'LangGraph',
+    llm_wiki: 'LLM-Wiki',
+    holo_files: 'Holo PC Files',
+    brain_graph: 'Brain Graph',
+    pc_optimization: 'PC Optimization',
+    autonomy: 'Autonomy',
 };
 
 function RadialGauge({ label, value, display }) {
@@ -138,62 +133,36 @@ export default function DashboardHome({
     messages = [],
     muted,
     navigate,
-    onCockpit,
-    onTools,
+    sessionControls,
+    onFindTools,
     onUtility,
     onSettings,
-    onMiniBot,
     onOpenExperience,
-    onOpenPortal,
 }) {
     const reduced = useReducedMotion();
     const [now, setNow] = useState(() => new Date());
     const [tilt, setTilt] = useState({ x: 0, y: 0 });
+    const [commandLane, setCommandLane] = useState('session');
     const [leftOpen, setLeftOpen] = useState('comms'); // 'comms' | 'phone'
-    const [rightOpen, setRightOpen] = useState('spatial'); // 'spatial' | 'skills' | 'repos'
-    const [bridges, setBridges] = useState(INITIAL_BRIDGES);
+    const [skillsOpen, setSkillsOpen] = useState(false);
+    const [sessionTab, setSessionTab] = useState('Conversation');
     const [selectedSkill, setSelectedSkill] = useState(null);
+    const conversation = messages.filter(message => message.sender !== 'System' || message.sources?.length);
+    const activity = [...messages.filter(message => message.sender === 'System'), ...(sessionControls.activity || [])]
+        .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 20);
+
 
     useEffect(() => {
         const t = setInterval(() => setNow(new Date()), 15000);
         return () => clearInterval(t);
     }, []);
 
-    useEffect(() => {
-        if (!connected) return;
-        fetch('http://127.0.0.1:8000/bridges/status')
-            .then((r) => (r.ok ? r.json() : null))
-            .then((data) => {
-                if (data?.ok && data.bridges) setBridges((prev) => ({ ...prev, ...data.bridges }));
-            })
-            .catch(() => {});
-    }, [connected]);
-
-    const toggleBridge = async (id) => {
-        const next = !bridges[id]?.enabled;
-        setBridges((prev) => ({ ...prev, [id]: { ...prev[id], enabled: next } }));
-        try {
-            const res = await fetch('http://127.0.0.1:8000/bridges/toggle', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id, enabled: next }),
-            });
-            const data = await res.json();
-            if (data?.ok && data.bridges) setBridges((prev) => ({ ...prev, ...data.bridges }));
-        } catch {
-            // Optimistic fallback
-        }
-    };
-
     const launchExp = (name) => {
         if (onOpenExperience) onOpenExperience(name);
         else window.sparkElectron?.invoke('spark:open-experience', name).catch(() => {});
     };
 
-    const launchPortal = (req) => {
-        if (onOpenPortal) onOpenPortal(req);
-        else window.sparkElectron?.invoke('spark:jarvis', req).catch(() => {});
-    };
+
 
     const speakGuide = (skill) => {
         try {
@@ -214,13 +183,12 @@ export default function DashboardHome({
     const graphCount = brainGraph?.totalNodes ?? brainGraph?.nodes?.length;
     const graphCountLabel = brainGraph?.kind === 'graphify' ? ' code graph nodes' : ' records in view';
     const provider = connected ? diagnostics?.ai_provider || (ready ? 'NEURAL READY' : 'IDLE') : 'No backend connection';
-    const latest = messages.length ? messages[messages.length - 1] : null;
 
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     const renderActionRow = (id, openLabel, onOpen) => {
-        const item = bridges[id];
-        if (!item) return null;
+        const label = BRIDGE_LABELS[id];
+        if (!label) return null;
         return (
             <div
                 key={id}
@@ -232,10 +200,10 @@ export default function DashboardHome({
                     padding: '5px 8px',
                     borderRadius: 8,
                     background: 'rgba(8, 22, 46, 0.72)',
-                    border: item.enabled ? '1px solid rgba(56,189,248,0.3)' : '1px solid rgba(248,113,113,0.3)',
+                    border: '1px solid rgba(56,189,248,0.3)',
                 }}
             >
-                <span style={{ fontSize: 11, color: '#f1f5f9', fontWeight: 500 }}>{item.label}</span>
+                <span style={{ fontSize: 11, color: '#f1f5f9', fontWeight: 500 }}>{label}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     {onOpen && (
                         <button
@@ -258,23 +226,6 @@ export default function DashboardHome({
                             <ExternalLink size={10} />
                         </button>
                     )}
-                    <button
-                        type="button"
-                        onClick={() => toggleBridge(id)}
-                        title="Kill switch toggle"
-                        style={{
-                            padding: '2px 6px',
-                            borderRadius: 5,
-                            border: 'none',
-                            background: item.enabled ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.22)',
-                            color: item.enabled ? '#34d399' : '#f87171',
-                            fontSize: 9.5,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        {item.enabled ? 'ON' : 'KILL'}
-                    </button>
                 </div>
             </div>
         );
@@ -325,14 +276,11 @@ export default function DashboardHome({
             style={{
                 position: 'relative',
                 flex: 1,
-                height: '100%',
-                maxHeight: 'calc(100vh - 76px)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 padding: '8px 14px 10px',
                 borderRadius: 18,
-                overflow: 'hidden',
                 background:
                     'radial-gradient(circle at 50% 48%, rgba(14, 165, 233, 0.26), rgba(4, 14, 34, 0.95) 52%, #01040d 100%)',
                 border: '1px solid rgba(56, 189, 248, 0.32)',
@@ -390,26 +338,15 @@ export default function DashboardHome({
                 </div>
             </header>
 
-            {/* 3-COLUMN PARALLAX STAGE (ZERO SCROLL, ACCORDION PODS) */}
-            <div
-                style={{
-                    position: 'relative',
-                    zIndex: 2,
-                    flex: 1,
-                    minHeight: 0,
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(255px, 310px) minmax(280px, 1fr) minmax(255px, 310px)',
-                    alignItems: 'center',
-                    gap: 14,
-                    margin: '6px 0',
-                }}
-            >
+            <div className="sd-command-lane-picker" aria-label="Command panel">
+                {['systems','session'].map(lane => <button key={lane} type="button" aria-pressed={commandLane === lane}
+                    onClick={() => setCommandLane(lane)}>{lane === 'systems' ? 'Systems' : 'Session'}</button>)}
+            </div>
+            <div className="sd-operations-grid" data-lane={commandLane}>
                 {/* LEFT PARALLAX WING */}
                 <div
+                    className="sd-operations-wing sd-systems-wing"
                     style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
                         transform: reduced ? 'none' : `perspective(1000px) rotateY(${tilt.y * 0.9}deg) rotateX(${tilt.x * 0.7}deg)`,
                         transition: 'transform 0.12s ease-out',
                     }}
@@ -438,6 +375,10 @@ export default function DashboardHome({
                         </div>
                     </section>
 
+                    <section className="sd-system-audio" aria-label="Audio readiness">
+                        <div><strong>Voice &amp; audio</strong><span>{ready ? (muted ? 'Microphone muted' : 'Listening') : 'Voice standby'}</span></div>
+                        <button type="button" onClick={onSettings}>Audio settings</button>
+                    </section>
                     {/* Accordion 1: Messaging & Cloud (WhatsApp, Telegram, Gmail, Drive, Signal) */}
                     <section style={glassPod} aria-label="Messaging and accounts">
                         {accordionHeader(
@@ -510,7 +451,7 @@ export default function DashboardHome({
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={onCockpit}
+                                    onClick={sessionControls.onCamera}
                                     style={{
                                         display: 'flex',
                                         alignItems: 'center',
@@ -525,8 +466,40 @@ export default function DashboardHome({
                                     }}
                                 >
                                     <span>Live Camera &amp; Hand Stream</span>
-                                    <strong style={{ color: '#7dd3fc' }}>WORKBENCH →</strong>
+                                    <strong style={{ color: '#7dd3fc' }}>{sessionControls.cameraActive ? 'Turn off' : 'Open preview'}</strong>
                                 </button>
+                            </div>
+                        )}
+                    </section>
+                    {/* Accordion 3: Skills & Voice Guide */}
+                    <section style={glassPod} aria-label="Skills and voice guide">
+                        {accordionHeader(
+                            'Skills & Voice Guide',
+                            <HelpCircle size={12} />,
+                            skillsOpen,
+                            () => setSkillsOpen(open => !open)
+                        )}
+                        {skillsOpen && (
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                                {SKILLS_CATALOG.map((s) => (
+                                    <button
+                                        key={s.id}
+                                        type="button"
+                                        onClick={() => setSelectedSkill(s)}
+                                        style={{
+                                            padding: '6px 8px',
+                                            borderRadius: 7,
+                                            border: '1px solid rgba(52,211,153,0.4)',
+                                            background: 'rgba(16,185,129,0.13)',
+                                            color: '#e2e8f0',
+                                            fontSize: 10.5,
+                                            textAlign: 'left',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {s.name}
+                                    </button>
+                                ))}
                             </div>
                         )}
                     </section>
@@ -534,6 +507,7 @@ export default function DashboardHome({
 
                 {/* CENTER THREE.JS 3D REACTOR STAGE */}
                 <section
+                    className="sd-reactor-zone"
                     aria-labelledby="sd-hero-title"
                     style={{
                         display: 'flex',
@@ -544,7 +518,7 @@ export default function DashboardHome({
                     }}
                 >
                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <ThreeReactorCore connected={connected} ready={ready} reduced={reduced} />
+                        <ThreeReactorCore connected={connected} ready={ready} reduced={reduced} signal={sessionControls.micSignal} />
                         <div
                             style={{
                                 position: 'absolute',
@@ -566,7 +540,7 @@ export default function DashboardHome({
                                 SPARK
                             </h1>
                             <div style={{ fontSize: 9, letterSpacing: '0.24em', color: '#bae6fd', marginTop: 2 }}>
-                                {ready ? 'NEURAL ONLINE' : connected ? 'CORE READY' : 'STANDBY'}
+                                {ready ? (muted ? 'MIC MUTED' : 'LISTENING') : connected ? 'VOICE STANDBY' : 'CORE OFFLINE'}
                             </div>
                         </div>
                     </div>
@@ -624,248 +598,56 @@ export default function DashboardHome({
                             <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>{selectedSkill.guide}</div>
                             <div style={{ fontSize: 10.5, color: '#34d399', marginTop: 2 }}>Say: {selectedSkill.voice}</div>
                         </div>
-                    ) : latest ? (
-                        <div
-                            style={{
-                                maxWidth: 420,
-                                padding: '5px 14px',
-                                borderRadius: 999,
-                                background: 'rgba(4, 18, 40, 0.78)',
-                                border: '1px solid rgba(56, 189, 248, 0.3)',
-                                fontSize: 11,
-                                color: '#cbd5e1',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}
-                        >
-                            <strong style={{ color: '#38bdf8', marginRight: 6 }}>
-                                {senderName(latest.sender || latest.role)}:
-                            </strong>
-                            {String(latest.text || latest.content || '')}
-                        </div>
-                    ) : (
-                        <div style={{ fontSize: 11, color: '#64748b' }}>A fresh starting point · Say a command or open Workbench</div>
-                    )}
+                    ) : null}
                 </section>
 
-                {/* RIGHT PARALLAX WING */}
-                <div
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
-                        transform: reduced ? 'none' : `perspective(1000px) rotateY(${tilt.y * -0.9}deg) rotateX(${tilt.x * 0.7}deg)`,
-                        transition: 'transform 0.12s ease-out',
-                    }}
-                >
-                    {/* Accordion 1: Spatial 3D, Graphs & Obsidian */}
-                    <section style={glassPod} aria-label="Spatial and knowledge graphs">
-                        {accordionHeader(
-                            'Holo 3D · Brain Graph · Wiki',
-                            <Cpu size={12} />,
-                            rightOpen === 'spatial',
-                            () => setRightOpen(rightOpen === 'spatial' ? 'repos' : 'spatial')
-                        )}
-                        {rightOpen === 'spatial' && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                                {renderActionRow('holo_files', '3D Hands', () => launchExp('holo'))}
-                                {renderActionRow('brain_graph', '3D Atlas', () => launchExp('brain'))}
-                                {renderActionRow('obsidian', 'Vault', () => launchExp('obsidian'))}
-                                {renderActionRow('graphify', 'Nodes', () => navigate?.('Knowledge'))}
-                                {renderActionRow('graphiti', 'Memory', () => navigate?.('Memory'))}
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
-                                    {renderActionRow('langgraph', null, null)}
-                                    {renderActionRow('llm_wiki', null, null)}
-                                </div>
-                            </div>
-                        )}
-                    </section>
-
-                    {/* Accordion 2: VAOS, VYNDI OS, VEDM & PC Autonomy */}
-                    <section style={glassPod} aria-label="Enterprise repos and PC autonomy">
-                        {accordionHeader(
-                            'VAOS · VYNDI OS · VEDM · PC',
-                            <Power size={12} />,
-                            rightOpen === 'repos',
-                            () => setRightOpen(rightOpen === 'repos' ? 'skills' : 'repos')
-                        )}
-                        {rightOpen === 'repos' && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                                {renderActionRow('vaos', 'Portal', () => launchPortal({ action: 'open' }))}
-                                {renderActionRow('vyndi_os', 'Portal', () => launchPortal({ action: 'open-portal', portal: 'vyndi-os' }))}
-                                {renderActionRow('vedm', 'Portal', () => launchPortal({ action: 'open-portal', portal: 'vedm' }))}
-                                {renderActionRow('pc_optimization', 'Manage', () => navigate?.('PC manager'))}
-                                {renderActionRow('autonomy', 'Config', () => onSettings?.())}
-                            </div>
-                        )}
-                    </section>
-
-                    {/* Accordion 3: Skills & Voice Guide */}
-                    <section style={glassPod} aria-label="Skills and voice guide">
-                        {accordionHeader(
-                            'Skills & Voice Guide',
-                            <HelpCircle size={12} />,
-                            rightOpen === 'skills',
-                            () => setRightOpen(rightOpen === 'skills' ? 'spatial' : 'skills')
-                        )}
-                        {rightOpen === 'skills' && (
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
-                                {SKILLS_CATALOG.map((s) => (
-                                    <button
-                                        key={s.id}
-                                        type="button"
-                                        onClick={() => setSelectedSkill(s)}
-                                        style={{
-                                            padding: '6px 8px',
-                                            borderRadius: 7,
-                                            border: '1px solid rgba(52,211,153,0.4)',
-                                            background: 'rgba(16,185,129,0.13)',
-                                            color: '#e2e8f0',
-                                            fontSize: 10.5,
-                                            textAlign: 'left',
-                                            cursor: 'pointer',
-                                        }}
-                                    >
-                                        {s.name}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+                <div className="sd-operations-wing sd-session-wing">
+                    <section className="sd-command-session" aria-label="Current session">
+                        <header><h2>Session</h2><span className="sd-session-state" data-ready={ready}>{ready ? 'Ready' : connected ? 'Standby' : 'Offline'}</span></header>
+                        <div className="sd-session-switch" role="group" aria-label="Session view">
+                            {['Conversation', 'Activity', 'Approvals'].map(tab => (
+                                <button key={tab} type="button" aria-pressed={sessionTab === tab} onClick={() => setSessionTab(tab)}>
+                                    {tab}{tab === 'Approvals' && sessionControls.confirmationRequest && <span aria-label="Pending request"> · 1</span>}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="sd-session-body">
+                            {sessionTab === 'Conversation' && (conversation.length
+                                ? <ConversationHistory messages={conversation.slice(-50)} onOpenSource={sessionControls.onOpenSource}/>
+                                : <p>Send a message to start.</p>)}
+                            {sessionTab === 'Activity' && (activity.length
+                                ? <ol className="sd-session-timeline">{activity.map((event, index) => (
+                                    <li key={index}><span>{event.sender}</span><time>{event.time}</time><p>{event.text}</p></li>
+                                ))}</ol>
+                                : <p>No session activity yet.</p>)}
+                            {sessionTab === 'Approvals' && <div className="sd-session-approvals">
+                                <p>{sessionControls.confirmationRequest
+                                    ? 'Awaiting review: ' + sessionControls.confirmationRequest.tool
+                                    : 'No live tool approvals waiting.'}</p>
+                                <button type="button" onClick={() => navigate('Approvals')}>Open approval queue</button>
+                            </div>}
+                        </div>
                     </section>
                 </div>
             </div>
 
-            {/* UNIFIED BOTTOM GLASS ACTION VISOR */}
-            <footer
-                style={{
-                    position: 'relative',
-                    zIndex: 2,
-                    display: 'flex',
-                    flexWrap: 'nowrap',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '7px 14px',
-                    borderRadius: 14,
-                    background: 'rgba(3, 12, 28, 0.84)',
-                    border: '1px solid rgba(56, 189, 248, 0.38)',
-                    backdropFilter: 'blur(20px)',
-                }}
-            >
-                <motion.button
-                    type="button"
-                    onClick={onCockpit}
-                    whileHover={reduced ? {} : { scale: 1.03 }}
-                    style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 7,
-                        padding: '8px 18px',
-                        borderRadius: 999,
-                        border: '1px solid rgba(56,189,248,0.85)',
-                        background: 'linear-gradient(135deg, rgba(14,165,233,0.95), rgba(29,78,216,0.9))',
-                        color: '#fff',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        letterSpacing: '0.1em',
-                        cursor: 'pointer',
-                        boxShadow: '0 0 22px rgba(14,165,233,0.5)',
-                    }}
-                >
-                    <AudioLines size={14} />
-                    NEURAL WORKBENCH
-                </motion.button>
-                <button
-                    type="button"
-                    onClick={() => launchExp('holo')}
-                    style={{
-                        padding: '8px 12px',
-                        borderRadius: 999,
-                        border: '1px solid rgba(52,211,153,0.5)',
-                        background: 'rgba(16,185,129,0.16)',
-                        color: '#6ee7b7',
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                    }}
-                >
-                    HOLO 3D + HANDS
-                </button>
-                <button
-                    type="button"
-                    onClick={() => launchExp('whatsapp')}
-                    style={{
-                        padding: '8px 12px',
-                        borderRadius: 999,
-                        border: '1px solid rgba(56,189,248,0.4)',
-                        background: 'rgba(14,165,233,0.14)',
-                        color: '#bae6fd',
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                    }}
-                >
-                    WHATSAPP
-                </button>
-                <button
-                    type="button"
-                    onClick={() => onUtility?.('Phone / watch')}
-                    style={{
-                        padding: '8px 12px',
-                        borderRadius: 999,
-                        border: '1px solid rgba(56,189,248,0.4)',
-                        background: 'rgba(14,165,233,0.14)',
-                        color: '#bae6fd',
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                    }}
-                >
-                    PHONE / WATCH
-                </button>
-                {onMiniBot && (
-                    <button
-                        type="button"
-                        onClick={onMiniBot}
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            padding: '8px 12px',
-                            borderRadius: 999,
-                            border: '1px solid rgba(167,139,250,0.45)',
-                            background: 'rgba(139,92,246,0.16)',
-                            color: '#ddd6fe',
-                            fontSize: 10.5,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <Minimize2 size={12} />
-                        GLASS BOT WIDGET
+            <footer className="sd-operations-dock sd-command-bar">
+                <ConversationComposer {...sessionControls}/>
+                <div className="sd-command-controls">
+                    <button type="button" aria-label={sessionControls.powered ? 'Turn Spark off' : 'Turn Spark on'}
+                        aria-pressed={sessionControls.powered} onClick={sessionControls.onPower}><Power size={16}/></button>
+                    <button type="button" onClick={sessionControls.startVoice} disabled={!connected || !sessionControls.powered}
+                        hidden={sessionControls.sessionReady}><AudioLines size={16}/> Start voice</button>
+                    <button type="button" aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+                        disabled={!sessionControls.sessionReady} aria-pressed={!muted} onClick={sessionControls.onMic}>
+                        {muted ? <MicOff size={16}/> : <Mic size={16}/>}
                     </button>
-                )}
-                <button
-                    type="button"
-                    onClick={onTools}
-                    style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 5,
-                        padding: '8px 12px',
-                        borderRadius: 999,
-                        border: '1px solid rgba(148,163,184,0.35)',
-                        background: 'rgba(15,23,42,0.75)',
-                        color: '#e2e8f0',
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                    }}
-                >
-                    <Sliders size={12} />
-                    ALL TOOLS
-                </button>
+                    <button type="button" aria-label={sessionControls.cameraActive ? 'Turn camera off' : 'Turn camera on'}
+                        aria-pressed={sessionControls.cameraActive} onClick={sessionControls.onCamera}>
+                        {sessionControls.cameraActive ? <Camera size={16}/> : <CameraOff size={16}/>}
+                    </button>
+                    <button type="button" aria-label="Find tools" onClick={onFindTools}><Search size={16}/></button>
+                </div>
             </footer>
         </div>
     );

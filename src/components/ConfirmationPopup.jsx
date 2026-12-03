@@ -4,8 +4,8 @@ const ConfirmationPopup = ({ request, onConfirm, onDeny }) => {
     if (!request) return null;
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
-            <div className="relative w-full max-w-lg p-8 bg-black/90 border border-cyan-500/30 rounded-3xl shadow-[0_0_50px_rgba(34,211,238,0.15)] backdrop-blur-2xl transform transition-all scale-100">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm animate-fade-in">
+            <div role="dialog" aria-modal="true" aria-label="Tool approval" className="relative w-full max-w-lg max-h-full overflow-y-auto p-4 sm:p-8 bg-black/90 border border-cyan-500/30 rounded-3xl shadow-[0_0_50px_rgba(34,211,238,0.15)] backdrop-blur-2xl transform transition-all scale-100">
                 <div className="absolute inset-0 spark-noise opacity-10 pointer-events-none mix-blend-overlay rounded-3xl"></div>
 
                 {/* Header with Icon */}

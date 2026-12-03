@@ -15,6 +15,14 @@ const FRIENDLY_NAMES={
 };
 const friendlyName=service=>FRIENDLY_NAMES[service]||service;
 
+const syncLabels={
+    waiting:'Waiting for first sync',failed:'Sync failed',not_configured:'Setup required',
+    upgrade_required:'Upgrade required',outdated:'Outdated',invalid:'Invalid snapshot',
+};
+const syncLabel=source=>source.state==='current'
+    ? (source.stale?'Stale snapshot':'Up to date')
+    : (syncLabels[source.state]||source.state||'Status unavailable');
+
 export default function IntegrationSyncPanel({socket}){
     const [status,setStatus]=useState(null),[notice,setNotice]=useState('Loading synchronization status…');
     const [query,setQuery]=useState(''),[hits,setHits]=useState(null),[snapshot,setSnapshot]=useState(null);
@@ -57,10 +65,14 @@ export default function IntegrationSyncPanel({socket}){
                 <button className={button} onClick={()=>request('sync_status')}>Refresh status</button>
                 <button className={button} disabled={status.running} onClick={()=>request('sync_knowledge')}>Update connected knowledge</button>
             </div>
-            {status.knowledge_bridge&&<p className="text-sm text-cyan-100">{status.knowledge_bridge.error||`Synced ${status.knowledge_bridge.records} notes & ${status.knowledge_bridge.episodes_staged} memory items locally.`}</p>}
+            {status.knowledge_bridge&&<p className="text-sm text-cyan-100">{status.knowledge_bridge.error||`Linked ${status.knowledge_bridge.records} notes and staged ${status.knowledge_bridge.episodes_staged} memory items locally.`}</p>}
             <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="text-slate-400"><th className="p-2">Service</th><th className="p-2">Status</th><th className="p-2">Last Sync</th><th className="p-2">Data</th></tr></thead>
                 <tbody>{status.sources.map(source=><tr key={source.id} className="border-t border-white/10"><td className="p-2 font-medium text-slate-100">{friendlyName(source.service)}</td>
-                    <td className="p-2"><span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${source.state==='current'?'bg-emerald-500/15 text-emerald-300':'bg-amber-500/15 text-amber-300'}`}>{source.state==='current'?'Connected':'Needs Sign-In'}</span>{source.state==='failed'&&source.error&&<small className="mt-1 block max-w-xs text-xs text-slate-400">Check sign-in or permissions</small>}</td>
+                    <td className="p-2">
+                        <span className={source.state==='current'&&!source.stale?'text-emerald-300':'text-amber-300'}>{syncLabel(source)}</span>
+                        {source.error&&<small className="block text-slate-400">{source.error}</small>}
+                        {source.state==='failed'&&source.next_due>0&&<small className="block text-slate-400">Next retry {time(source.next_due)}</small>}
+                    </td>
                     <td className="p-2 text-slate-300">{time(source.last_success)}</td><td className="p-2"><button className={button} disabled={!source.last_success} onClick={()=>request('sync_cached',{id:source.id})}>View</button></td></tr>)}</tbody></table></div>
         </>}
         <form className="flex gap-2" onSubmit={e=>{e.preventDefault();request('sync_search',{query});}}>

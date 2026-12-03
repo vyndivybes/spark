@@ -5,7 +5,9 @@ import * as THREE from 'three';
  * Cinema-grade Three.js 3D Holographic Arc-Reactor Core with real-time pointer parallax,
  * metallic-glass gyroscope rings, pulsing plasma icosahedron, and 3D orbital starfield.
  */
-export default function ThreeReactorCore({ connected = false, ready = false, reduced = false }) {
+export default function ThreeReactorCore({ connected = false, ready = false, reduced = false, signal = 0 }) {
+    const signalRef = useRef(0);
+    signalRef.current = signal;
     const mountRef = useRef(null);
 
     useEffect(() => {
@@ -153,13 +155,14 @@ export default function ThreeReactorCore({ connected = false, ready = false, red
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
             renderer.setSize(w, h);
+            if (reduced) renderer.render(scene, camera);
         };
         window.addEventListener('resize', onResize);
 
         let frameId = 0;
         const clock = new THREE.Clock();
         const animate = () => {
-            frameId = requestAnimationFrame(animate);
+            if (!reduced) frameId = requestAnimationFrame(animate);
             const t = clock.getElapsedTime();
             if (!reduced) {
                 pointer.x += (pointer.tx - pointer.x) * 0.06;
@@ -167,7 +170,7 @@ export default function ThreeReactorCore({ connected = false, ready = false, red
                 root.rotation.y = pointer.x;
                 root.rotation.x = pointer.y * 0.65;
 
-                const pulse = 1 + Math.sin(t * 2.4) * 0.055;
+                const pulse = 1 + signalRef.current * 0.16;
                 coreMesh.scale.setScalar(pulse);
                 coreMesh.rotation.y = t * 0.45;
                 cageMesh.rotation.y = -t * 0.32;
@@ -209,8 +212,8 @@ export default function ThreeReactorCore({ connected = false, ready = false, red
             ref={mountRef}
             aria-hidden="true"
             style={{
-                width: 300,
-                height: 300,
+                width: 'min(300px, 42dvh, 68vw)',
+                aspectRatio: '1',
                 position: 'relative',
                 filter: 'drop-shadow(0 0 36px rgba(14, 165, 233, 0.38))',
             }}

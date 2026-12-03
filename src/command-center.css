@@ -106,3 +106,128 @@
 
 .voice-mode:not(.modular-mode) #tools{position:fixed!important;bottom:24px!important}
 @media(max-width:900px){.brain-galaxy .spatial-core-caption{bottom:38%}.galaxy-frequency-key{bottom:34%}.galaxy-wordmark{top:42%}.galaxy-provenance{top:30px;left:8%;right:8%}}
+
+/* Keep the conversation, scene and voice dock in separate lanes. */
+.voice-mode:not(.modular-mode) #chat {
+    left: clamp(10px, 2vw, 28px) !important;
+    top: 76px !important;
+    bottom: 94px !important;
+    height: auto !important;
+    width: clamp(235px, 29vw, 410px) !important;
+    max-width: none;
+    opacity: 1;
+    background: #102130ed !important;
+}
+.voice-mode:not(.modular-mode) #visualizer {
+    left: clamp(257px, 32vw, 452px) !important;
+    top: 72px !important;
+    right: 12px !important;
+    bottom: 94px !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: hidden !important;
+}
+.voice-mode:not(.modular-mode) #tools { bottom: 12px !important; max-width: calc(100vw - 20px); }
+.voice-mode .cockpit-project-label { left: clamp(10px, 2vw, 28px) !important; top: 2px !important; }
+.spatial-device-tray { max-width: calc(100vw - 28px); max-height: calc(100dvh - 145px); overflow: auto; }
+.voice-mode #chat .spark-conversation-history { overflow-wrap: anywhere; }
+
+:is(#spark-focus-panel,#spark-phone-watch-panel,#spark-systems-panel,#spark-rea-audit-panel) > section,
+.spark-settings {
+    position: fixed !important;
+    top: 64px !important;
+    bottom: 12px !important;
+    right: 12px !important;
+    width: min(530px, calc(100vw - 24px)) !important;
+    max-height: calc(100dvh - 76px) !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+.spark-experience-panel {
+    inset: 64px 12px 12px auto;
+    width: min(680px, calc(100vw - 24px));
+    max-height: calc(100dvh - 76px);
+    padding: 0 18px 14px;
+    background: linear-gradient(145deg, #142936, #0b1722);
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+.spark-experience-panel .spark-panel-heading {
+    align-items: center;
+    margin: 0 -18px 14px;
+    padding: 12px 18px;
+    background: #142936;
+    border-bottom: 1px solid #355363;
+}
+.spark-experience-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.spark-experience-card { min-height: 112px; padding: 14px; }
+.spark-experience-card small { min-height: 0; }
+.spark-experience-card .spark-exp-symbol { display: none; }
+.spark-experience-card:hover:not(:disabled),.spark-experience-card:focus-visible { transform: none !important; }
+.spark-experience-card:focus-visible { outline: 2px solid #9ce7ed !important; outline-offset: 2px; }
+.spark-exp-status:empty { display: none; }
+
+@media (max-width: 760px) {
+    .voice-mode:not(.modular-mode) #visualizer {
+        inset: 64px 10px auto !important;
+        height: max(64px, calc(100dvh - 152px - clamp(150px, 30dvh, 240px))) !important;
+    }
+    .voice-mode:not(.modular-mode) #chat {
+        inset: auto 10px 76px !important;
+        height: clamp(150px, 30dvh, 240px) !important;
+        width: auto !important;
+        padding: 10px;
+        gap: 6px;
+    }
+    .voice-mode:not(.modular-mode) .spark-conversation-heading { padding-bottom: 5px !important; }
+    .voice-mode .spark-window-actions > div { display: none; }
+}
+@media (max-width: 460px) {
+    .spark-experience-cards { grid-template-columns: minmax(0, 1fr); }
+    .spark-experience-card { min-height: 90px; }
+    .spatial-dock { padding: 5px !important; }
+    .spatial-dock button { min-width: 36px; }
+}
+
+.voice-mode:not(.modular-mode) :is(#cad,#browser,#printer,#kasa) {
+    position: fixed !important;
+    inset: 66px 12px 84px auto !important;
+    width: min(860px, calc(100vw - 24px)) !important;
+    height: auto !important;
+    max-height: calc(100dvh - 150px) !important;
+    transform: none !important;
+    background: #101e2bfa !important;
+}
+.voice-mode:not(.modular-mode) :is(#printer,#kasa) {
+    width: min(530px, calc(100vw - 24px)) !important;
+    overflow-y: auto;
+}
+.voice-mode .cockpit-launcher .spark-nav-actions {
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.spark-node-browser nav { flex-wrap: wrap; }
+@media (max-width: 420px) {
+    .spark-node-browser { padding: 12px; }
+    .spark-node-browser nav button { font-size: 12px; }
+}
+
+.voice-mode .spark-toolbar:has(.cockpit-launcher[open]) { z-index: 130; }
+body > .spark-settings { z-index: 110; }
+
+.command-mode .spark-cockpit-stage.has-cockpit-surface { z-index: 85; pointer-events: none; }
+.command-mode .spark-cockpit-stage :is(#visualizer,#tools,#chat,.cockpit-project-label) { visibility: hidden; }
+.command-mode .spark-cockpit-stage :is(#cad,#browser,#printer,#kasa,.spark-camera-preview) { pointer-events: auto; }
+.command-mode:not(.modular-mode) :is(#cad,#browser,#printer,#kasa) {
+    position: fixed !important;
+    inset: 90px 12px 84px auto !important;
+    width: min(860px,calc(100vw - 24px)) !important;
+    height: auto !important;
+    transform: none !important;
+    background: #101e2bfa !important;
+}
+.command-mode:not(.modular-mode) :is(#printer,#kasa) { width: min(530px,calc(100vw - 24px)) !important; overflow-y: auto; }
+.command-mode .spark-camera-preview { bottom: 84px; }
+.command-mode .spark-camera-preview > div { width: min(320px,calc(100vw - 32px)); }

@@ -17,17 +17,19 @@ test('command dashboard distinguishes offline, backend connected, and AI ready s
         loaded.filename = target; loaded.paths = module.paths;
         loaded._compile(fs.readFileSync(target, 'utf8'), target);
         const Component = loaded.exports.default;
-        const render = props => renderToStaticMarkup(React.createElement(Component, {socket:{connected:false}, project:'test-project', muted:true, ...props}));
+        const render = props => renderToStaticMarkup(React.createElement(Component, {socket:{connected:false}, project:'test-project', muted:true, sessionControls:{inputValue:'', powered:true}, ...props}));
         const offline = render({connected:false});
         assert.match(offline, /No backend connection/);
         assert.match(offline, /Connect core for readings/);
-        assert.match(offline, /A fresh starting point/);
+        assert.match(offline, /Send a message to start/);
         assert.doesNotMatch(offline, /AI session ready/);
         for (const name of ['Missions', 'Knowledge', 'Memory', 'Upgrade studio', 'Repositories', 'PC manager', 'Connections', 'Approvals', 'History', 'Workbench']) assert.ok(offline.includes(name), name);
         const navigation = offline.match(/<nav[^>]*aria-label="Main workspace"[\s\S]*?<\/nav>/)?.[0];
         assert.equal((navigation.match(/<button/g) || []).length, 4);
         assert.match(offline, /<dialog[^>]*aria-labelledby="sd-command-title"/);
         assert.match(offline, /aria-label="Find workspace tools"/);
+        assert.match(offline, /aria-label="Message Spark"/);
+        assert.match(offline, /sd-command-bar/);
         const stale = render({connected:false, diagnostics:{host:{cpu_percent:99,ram_percent:88}}});
         assert.doesNotMatch(stale, /99%|88%/);
         const records = render({connected:true, brainGraph:{totalNodes:121,nodes:[]}});
@@ -40,6 +42,6 @@ test('command dashboard distinguishes offline, backend connected, and AI ready s
         const ready = render({connected:true, liveState:{state:'connected'}, messages:[{sender:'user', text:'Inspect the project'}]});
         assert.match(ready, /AI session ready/);
         assert.match(ready, /Inspect the project/);
-        assert.doesNotMatch(ready, /A fresh starting point/);
+        assert.doesNotMatch(ready, /Send a message to start/);
     } finally {fs.rmSync(directory, {recursive:true, force:true});}
 });

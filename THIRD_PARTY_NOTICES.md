@@ -37,3 +37,7 @@ connections, text utilities, geometry and idealized robot simulation. It does
 not include Brahma source, assets or prompts, or O.L.L.I.E source, URDF models
 or robot-control drivers. The inspected revisions and remaining differences
 are recorded in [the repository feature audit](docs/repository-feature-audit.md).
+
+## Cockpit photography
+
+- Machine Shop 03 by Oliksiy Yakovlyev (CC0): https://polyhaven.com/a/machine_shop_03

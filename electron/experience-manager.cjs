@@ -149,7 +149,17 @@ function createExperienceManager({root,userData,python='python',notesDir,vayuExp
       catch(e){killOwnedProcess(child);children.delete(name);throw e;}
     }
     const win=new BrowserWindow({width:1450,height:910,backgroundColor:'#070b13',title:name==='vayu'?'SPARK · VAYU WORKSPACE':name==='holo'?'SPARK · HOLO DECK':'SPARK · NEURAL ATLAS',
-      webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+      webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,partition:'spark-experience-'+name}});
+    const contents=win.webContents;
+    const allowCamera=(sender,permission,origin,types)=>name==='holo'&&sender===contents&&permission==='media'
+      &&origin===plan.url&&types.length===1&&types[0]==='video';
+    contents.session?.setPermissionRequestHandler((sender,permission,reply,details)=>{
+      let origin;
+      try{origin=new URL(details.requestingUrl).origin;}catch{reply(false);return;}
+      reply(allowCamera(sender,permission,origin,details.mediaTypes??[]));
+    });
+    contents.session?.setPermissionCheckHandler((sender,permission,origin,details)=>
+      allowCamera(sender,permission,origin,[details.mediaType]));
     win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     win.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(plan.url+'/'))event.preventDefault();});
     windows.set(name,win);

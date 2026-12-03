@@ -50,7 +50,8 @@ test('SPARK navigation keeps core destinations and gates specialized controls',(
     assert.ok(screens.includes('\''+label+'\''),'Missing '+label);
     assert.ok(!panel.includes('\''+label+'\''),'Specialized control '+label+' leaked out of the Command Center');
   }
-  assert.match(app,/onSettings=\{\(\) => \{setShowWorkspace\(false\);\s*setShowSettings\(true\);\}\}/);
+  assert.match(app,/onSettings=\{\(\) => setShowSettings\(true\)\}/);
+  assert.match(app,/showSettings && createPortal\(/);
 });
 
 test('Personal and business storage boundaries remain unchanged',()=>{

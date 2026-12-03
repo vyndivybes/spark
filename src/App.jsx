@@ -49,8 +49,16 @@ const loadCockpitNodes=request=>ipcRenderer ? ipcRenderer.invoke('spark:cockpit-
 ipcRenderer?.invoke('spark:workspace-token').then(token=>{socket.workspaceToken=token;}).catch(()=>{});
 
 function App() {
-    const [showSparkData,setShowSparkData]=useState(false);
-    const [showCockpitNodes,setShowCockpitNodes]=useState(false);
+    const [activePanel, setActivePanel] = useState(null);
+    const setPanel = (panel, next) => setActivePanel(current => {
+        const visible = current === panel;
+        const open = typeof next === 'function' ? next(visible) : next;
+        return open ? panel : visible ? null : current;
+    });
+    const showSparkData = activePanel === 'records';
+    const setShowSparkData = next => setPanel('records', next);
+    const showCockpitNodes = activePanel === 'nodes';
+    const setShowCockpitNodes = next => setPanel('nodes', next);
     const [status, setStatus] = useState('Disconnected');
     const [liveState, setLiveState] = useState({state:'disconnected',message:'Waiting for SPARK Core...'});
     const [socketConnected, setSocketConnected] = useState(socket.connected); // Track socket connection reactively
@@ -88,11 +96,21 @@ function App() {
     const [browserData, setBrowserData] = useState({ image: null, logs: [] });
     // showMemoryPrompt removed - memory is now actively saved to project
     const [confirmationRequest, setConfirmationRequest] = useState(null); // { id, tool, args }
+    const [toolActivity, setToolActivity] = useState([]);
+    const recordToolActivity = (sender, text) => {
+        const event = {sender, text, time: new Date().toLocaleTimeString(), timestamp: Date.now()};
+        setToolActivity(previous => [...previous, event].slice(-20));
+    };
+
     const [kasaDevices, setKasaDevices] = useState([]);
-    const [showKasaWindow, setShowKasaWindow] = useState(false);
-    const [showPrinterWindow, setShowPrinterWindow] = useState(false);
-    const [showCadWindow, setShowCadWindow] = useState(false);
-    const [showBrowserWindow, setShowBrowserWindow] = useState(false);
+    const showKasaWindow = activePanel === 'lights';
+    const setShowKasaWindow = next => setPanel('lights', next);
+    const showPrinterWindow = activePanel === 'printers';
+    const setShowPrinterWindow = next => setPanel('printers', next);
+    const showCadWindow = activePanel === 'cad';
+    const setShowCadWindow = next => setPanel('cad', next);
+    const showBrowserWindow = activePanel === 'browser';
+    const setShowBrowserWindow = next => setPanel('browser', next);
 
     // Printing workflow status (for top toolbar display)
     const [slicingStatus, setSlicingStatus] = useState({ active: false, percent: 0, message: '' });
@@ -115,11 +133,16 @@ function App() {
     const [selectedMicId, setSelectedMicId] = useState(() => localStorage.getItem('selectedMicId') || '');
     const [selectedSpeakerId, setSelectedSpeakerId] = useState(() => localStorage.getItem('selectedSpeakerId') || '');
     const [selectedWebcamId, setSelectedWebcamId] = useState(() => localStorage.getItem('selectedWebcamId') || '');
-    const [showSettings, setShowSettings] = useState(false);
-    const [showSystems, setShowSystems] = useState(false);
-    const [showPhoneWatch, setShowPhoneWatch] = useState(false);
-    const [showReaAudit, setShowReaAudit] = useState(false);
-    const [showFocus, setShowFocus] = useState(false);
+    const showSettings = activePanel === 'settings';
+    const setShowSettings = next => setPanel('settings', next);
+    const showSystems = activePanel === 'systems';
+    const setShowSystems = next => setPanel('systems', next);
+    const showPhoneWatch = activePanel === 'phone';
+    const setShowPhoneWatch = next => setPanel('phone', next);
+    const showReaAudit = activePanel === 'audit';
+    const setShowReaAudit = next => setPanel('audit', next);
+    const showFocus = activePanel === 'focus';
+    const setShowFocus = next => setPanel('focus', next);
     const [showWorkspace, setShowWorkspace] = useState(true);
     const [voiceRequested, setVoiceRequested] = useState(false);
     const startupVoice = useStartupBriefing({socket, connected:socketConnected,
@@ -144,9 +167,10 @@ function App() {
     },[isAuthenticated,isLockScreenVisible]);
     const [diagnostics, setDiagnostics] = useState(null);
     const [systemsNotice, setSystemsNotice] = useState('');
-    const [showExperiences, setShowExperiences] = useState(false);
+    const showExperiences = activePanel === 'experiences';
+    const setShowExperiences = next => setPanel('experiences', next);
     const [experienceBusy, setExperienceBusy] = useState('');
-    const [experienceMessage, setExperienceMessage] = useState('Choose an experience. Camera and microphone remain off until you activate them.');
+    const [experienceMessage, setExperienceMessage] = useState('');
     const [currentProject, setCurrentProject] = useState('default');
 
     // Modular Mode State
@@ -620,6 +644,7 @@ function App() {
             addMessage('System', `Error: ${data.msg}`);
         });
         socket.on('cad_data', (data) => {
+            recordToolActivity('CAD', 'Model data received');
             console.log("Received CAD Data:", data);
             setCadData(data);
             setCadThoughts(''); // Clear thoughts when generation complete
@@ -635,7 +660,8 @@ function App() {
             }
         });
         socket.on('cad_status', (data) => {
-            console.log("Received CAD Status:", data);
+            const cadStages = {generating:'Generating model', retrying:'Retrying generation', failed:'Generation failed'};
+            if (cadStages[data.status]) recordToolActivity('CAD', cadStages[data.status]);
             // Extract retry info from extended payload
             if (data.attempt) {
                 setCadRetryInfo({
@@ -1413,7 +1439,7 @@ function App() {
     };
 
     const addMessage = (sender, text) => {
-        setMessages(prev => [...prev, { sender, text, time: new Date().toLocaleTimeString() }]);
+        setMessages(prev => [...prev, {sender, text, time: new Date().toLocaleTimeString(), timestamp: Date.now()}]);
     };
 
     const togglePower = () => {
@@ -1500,8 +1526,9 @@ function App() {
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [isConnected, isMuted]);
 
-    const handleSend = (e) => {
-        if (e.key === 'Enter' && inputValue.trim()) {
+    const handleSend = (event) => {
+        event.preventDefault();
+        if (inputValue.trim()) {
             socket.emit('user_input', { text: inputValue });
             addMessage('You', inputValue);
             setInputValue('');
@@ -1765,7 +1792,7 @@ function App() {
         }
         activationPendingRef.current = liveState.state !== 'connected';
         hasAutoConnectedRef.current = true;
-        setShowWorkspace(false);
+        setVoiceRequested(true);
         setIsConnected(true);
         // Do not claim the microphone is live until the provider handshake succeeds.
         // ai_status.connected resumes microphone only after an explicit activation request.
@@ -1865,7 +1892,7 @@ function App() {
                                     textOverflow: 'ellipsis',
                                 }}
                             >
-                                {!socketConnected ? 'Core offline' : isMuted ? 'Mic standby · Ready' : 'Listening live…'}
+                                {!socketConnected ? 'Core offline' : liveState.state !== 'connected' ? 'Voice standby' : isMuted ? 'Microphone muted' : 'Listening'}
                             </div>
                         </div>
                     </div>
@@ -2140,13 +2167,32 @@ function App() {
                 brainGraph={brainGraph} brainError={brainError} startupVoice={startupVoice}
                 liveState={liveState} diagnostics={diagnostics} project={currentProject}
                 requestedNavigation={workspaceNavigation}
-                messages={messages} muted={isMuted} onCockpit={() => {setShowWorkspace(false);setVoiceRequested(true);}}
-                onSettings={() => {setShowWorkspace(false); setShowSettings(true);}} onExperiences={() => setShowExperiences(true)}
+                messages={messages} muted={isMuted}
+                sessionControls={{
+                    inputValue, setInputValue, handleSend, activity: toolActivity, confirmationRequest,
+                    onOpenSource: url => ipcRenderer?.invoke('spark:open-grounding-source', url)
+                        .catch(() => addMessage('System', 'Unable to open source in default browser.')),
+                    micSignal: isMuted ? 0 : micAudioData.reduce((sum, value) => sum + value, 0) / (255 * Math.max(1, micAudioData.length)),
+                    startVoice: activateSparkCore,
+                    powered: isConnected, onPower: togglePower,
+                    cameraActive: isVideoOn, onCamera: toggleVideo,
+                    onMic: toggleMute, sessionReady: liveState.state === 'connected',
+                }}
+                onCockpit={() => {setShowWorkspace(false);setVoiceRequested(true);}}
+                onSettings={() => setShowSettings(true)} onExperiences={() => setShowExperiences(true)}
                 onMiniBot={() => toggleMiniBot(true)}
                 onOpenExperience={openExperience}
                 onOpenPortal={(req) => ipcRenderer?.invoke('spark:jarvis', req)}
-                onUtility={name => {setShowWorkspace(false); if(name === 'Focus timer') setShowFocus(true); if(name === 'Phone / watch') setShowPhoneWatch(true); if(name === 'REA audit') setShowReaAudit(true);}}
+                onUtility={name => {
+                    if (name === 'CAD') setShowCadWindow(true);
+                    if (name === 'Browser') setShowBrowserWindow(true);
+                    if (name === 'Systems') setShowSystems(true);
+                    if(name === 'Focus timer') setShowFocus(true); if(name === 'Phone / watch') setShowPhoneWatch(true); if(name === 'REA audit') setShowReaAudit(true);}}
                 onRefresh={() => socket.emit('get_diagnostics')}/>}
+            {confirmationRequest && isAuthenticated && !isLockScreenVisible && createPortal(
+                <ConfirmationPopup request={confirmationRequest} onConfirm={handleConfirmTool} onDeny={handleDenyTool}/>,
+                document.body
+            )}
             <ReaWorkflowBridge socket={socket}/>
             <ReminderToast socket={socket} project={currentProject}
                 enabled={isConnected && isAuthenticated && liveState.state === 'connected'} />
@@ -2180,14 +2226,34 @@ function App() {
                 </div>
             )}
 
+            {showSettings && createPortal(
+                    <SettingsWindow
+                        socket={socket}
+                        micDevices={micDevices}
+                        speakerDevices={speakerDevices}
+                        webcamDevices={webcamDevices}
+                        selectedMicId={selectedMicId}
+                        setSelectedMicId={setSelectedMicId}
+                        selectedSpeakerId={selectedSpeakerId}
+                        setSelectedSpeakerId={setSelectedSpeakerId}
+                        selectedWebcamId={selectedWebcamId}
+                        setSelectedWebcamId={setSelectedWebcamId}
+                        cursorSensitivity={cursorSensitivity}
+                        setCursorSensitivity={setCursorSensitivity}
+                        isCameraFlipped={isCameraFlipped}
+                        setIsCameraFlipped={setIsCameraFlipped}
+                        handleFileUpload={handleFileUpload}
+                        onClose={() => setShowSettings(false)}
+                    />, document.body
+                )}
+
             {showSparkData&&<SparkRecordsPanel onClose={()=>setShowSparkData(false)} loadRecords={loadLocalRecords}/>}
             {showCockpitNodes&&isAuthenticated&&!isLockScreenVisible&&createPortal(
                 <CockpitNodes load={loadCockpitNodes} onClose={()=>setShowCockpitNodes(false)}/>, document.body)}
             {showExperiences && createPortal(
                 <section id="spark-experience-panel" className="spark-experience-panel" role="region" aria-label="SPARK experiences" style={{WebkitAppRegion:'no-drag'}}>
                     <div className="spark-panel-heading">
-                        <div><span className="spark-eyebrow">SPARK / EXPERIENCE LIBRARY</span><h2>One intelligence. Multiple dimensions.</h2>
-                            <p>Local interaction engines, knowledge views and productivity workspaces.</p></div>
+                        <h2>Experience Library</h2>
                         <button type="button" aria-label="Close experience deck" className="spark-close" onClick={()=>setShowExperiences(false)}><X size={18}/></button>
                     </div>
                     <div className="spark-experience-cards">
@@ -2197,13 +2263,11 @@ function App() {
                             <em>OPEN RECORDS →</em>
                         </button>
                         <button type="button" className="spark-experience-card spark-core" onClick={activateSparkCore}
-                            title="Activate SPARK voice core and return to the cockpit">
+                            title="Open the voice cockpit">
                             <span className="spark-exp-symbol">✦</span><span className="spark-exp-subtitle">ASSISTANT CONTROL CENTER</span>
                             <strong>SPARK CORE</strong><small>SPARK voice · CAD · browser · Kasa · printers · face lock</small>
                             <em>ACTIVATE CORE →</em>
                         </button>
-                    </div>
-                    <div className="spark-experience-cards">
                         {[
                             {label:'VAOS', request:{action:'open'}},
                             {label:'VYNDI OS', request:{action:'open-portal', portal:'vyndi-os'}},
@@ -2240,7 +2304,7 @@ function App() {
             )}
 
             {/* Main Content */}
-            <div inert={showWorkspace ? '' : undefined} aria-hidden={showWorkspace || undefined} className="flex-1 relative z-10 flex flex-col items-center justify-center">
+            <div inert={showWorkspace && !activePanel && !isVideoOn ? '' : undefined} aria-hidden={showWorkspace && !activePanel && !isVideoOn || undefined} className={`spark-cockpit-stage ${activePanel || isVideoOn ? 'has-cockpit-surface' : ''} flex-1 relative z-10 flex flex-col items-center justify-center`}>
                 {/* Central Visualizer (AI Audio) */}
                 <div
                     id="visualizer"
@@ -2291,7 +2355,7 @@ function App() {
 
                 <div
                     id="video"
-                    className={`fixed bottom-4 right-4 transition-all duration-200 
+                    className={`spark-camera-preview fixed bottom-4 right-4 transition-all duration-200
                         ${isVideoOn ? 'opacity-100' : 'opacity-0 pointer-events-none'} 
                         backdrop-blur-md bg-black/40 border border-white/10 shadow-xl rounded-xl
                     `}
@@ -2336,27 +2400,6 @@ function App() {
                 </div>
 
                 {/* Settings Modal - Moved outside Video so it shows independently */}
-                {showSettings && (
-                    <SettingsWindow
-                        socket={socket}
-                        micDevices={micDevices}
-                        speakerDevices={speakerDevices}
-                        webcamDevices={webcamDevices}
-                        selectedMicId={selectedMicId}
-                        setSelectedMicId={setSelectedMicId}
-                        selectedSpeakerId={selectedSpeakerId}
-                        setSelectedSpeakerId={setSelectedSpeakerId}
-                        selectedWebcamId={selectedWebcamId}
-                        setSelectedWebcamId={setSelectedWebcamId}
-                        cursorSensitivity={cursorSensitivity}
-                        setCursorSensitivity={setCursorSensitivity}
-                        isCameraFlipped={isCameraFlipped}
-                        setIsCameraFlipped={setIsCameraFlipped}
-                        handleFileUpload={handleFileUpload}
-                        onClose={() => setShowSettings(false)}
-                    />
-                )}
-
                 {/* CAD Window Overlay - Moved outside of Video so it can show independently */}
                 {showCadWindow && (
                     <div
@@ -2514,12 +2557,7 @@ function App() {
 
                 {/* Memory Prompt removed - memory is now actively saved to project */}
 
-                {/* Tool Confirmation Modal */}
-                <ConfirmationPopup
-                    request={confirmationRequest}
-                    onConfirm={handleConfirmTool}
-                    onDeny={handleDenyTool}
-                />
+
             </div>
         </div>
     );

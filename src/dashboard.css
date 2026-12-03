@@ -49,3 +49,170 @@
 @media(max-width:800px){.sd-nav{min-height:72px;gap:12px;padding:0 20px;flex-wrap:wrap}.sd-brand{font-size:25px!important}.sd-brand-symbol{width:24px}.sd-nav-actions{margin-left:auto}.sd-primary-nav{order:3;width:100%;justify-content:space-between;padding-bottom:10px}.sd-primary-nav button{padding:8px 14px}.sd-brand,.sd-nav-actions{margin-top:12px}.sd-command-trigger>span{display:none}.sd-profile{display:none}.sd-page{padding-inline:24px}.sd-context{font-size:9px;padding-top:20px}.sd-context>span{gap:6px}.sd-context>span:last-child{gap:0}.sd-session{margin-left:14px}.sd-hero{min-height:450px;padding-top:42px;padding-bottom:70px;grid-template-columns:1.1fr 1fr}.spark-dashboard .sd-hero h1{font-size:53px}.sd-hero .sd-eyebrow{font-size:7px;letter-spacing:.08em}.sd-hero-copy>p{font-size:12px}.sd-desktop-break{display:none}.sd-hero-actions{align-items:flex-start;flex-direction:column;gap:16px;margin-top:25px}.sd-orbit-parallax{width:170%;translate:0 -60%}.sd-orbit-caption{bottom:15px;max-width:170px}.sd-orbit-caption>span{font-size:7px}.sd-orbit-caption>strong{font-size:17px}.sd-privacy{font-size:8px;gap:4px}.sd-privacy>span{margin-inline:2px}.sd-metrics{padding-block:22px}.sd-metrics article{padding-inline:15px}.sd-metrics strong{font-size:22px}.sd-metrics small{font-size:8px}.sd-metrics article>span{font-size:9px;gap:5px}.sd-section-heading{flex-wrap:wrap;gap:20px}.sd-section-heading>p{margin-left:auto}.sd-section-heading>.sd-text-button{width:100%;margin:0}.sd-lower-grid{grid-template-columns:1fr}.sd-activity{position:static}.sd-activity .sd-empty{padding-top:15px}.sd-launch-section{padding-top:45px}.sd-footer{flex-wrap:wrap;margin-top:45px}.sd-footer>span:last-child{display:none}}
 @media(max-width:480px){.command-mode .spark-toolbar{padding-inline:15px}.sd-page{padding-inline:20px}.sd-context>span:last-child{font-size:0}.sd-session{font-size:8px;margin-left:0}.sd-context b{max-width:95px}.sd-nav{padding-inline:18px}.sd-hero{display:flex;flex-direction:column;min-height:0;padding:38px 0 55px}.sd-hero h1{font-size:clamp(43px,12vw,60px);margin-top:23px}.sd-hero .sd-eyebrow{font-size:7px}.sd-hero-copy>p{font-size:12px;max-width:300px}.sd-hero-actions{flex-direction:row;align-items:center;gap:17px}.spark-dashboard .sd-primary{font-size:10px;gap:7px;padding:12px;min-height:43px}.sd-primary svg:last-child{width:14px;margin-left:0}.sd-hero-actions>.sd-text-button{font-size:9px!important}.sd-orbit-stage{height:270px;width:100%;margin-top:12px;align-self:center}.sd-orbit-parallax{width:340px;translate:0 -55%;max-width:115%}.sd-orbit-caption{bottom:10px;right:0}.sd-orbit-caption>span:last-child{display:none}.sd-orbit-caption>strong{font-size:16px}.sd-hero-index{font-size:6px;bottom:19px}.sd-scroll-cue{font-size:8px!important;bottom:17px;gap:6px}.sd-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 0}.sd-metrics article{padding-left:18px}.sd-metrics article:nth-child(2){border:0}.sd-metrics article:nth-child(3){padding-left:0}.sd-metrics small{font-size:9px}.sd-metrics article>span{font-size:10px}.sd-section-heading{align-items:flex-start;gap:20px}.sd-section-heading h2{font-size:30px}.sd-section-heading>p{font-size:10px;max-width:125px;margin-top:35px}.sd-launch-card{padding:22px!important;top:10px!important}.sd-launch-card:nth-child(2){top:20px!important}.sd-launch-card:nth-child(3){top:30px!important}.sd-launch-card>strong{font-size:24px}.sd-activity{padding:22px}.sd-footer{font-size:8px;gap:16px}.sd-footer button{font-size:8px}.sd-tool-heading h1{font-size:34px}.sd-tool-page .cc-embedded-workspace{padding:10px}.sd-command-inner>header{padding:20px}.sd-command-input{padding:12px 15px}.sd-command-input input{font-size:11px}.sd-command-utilities{padding:12px 15px}}
 @media(prefers-reduced-motion:reduce){.spark-dashboard *,.spark-dashboard *::before,.spark-dashboard *::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}.sd-orbit-stage,.sd-orbit-parallax,.sd-orbit-caption{transform:none!important}}
+
+/* Command Deck workspace: the shell owns scrolling and the stage sets the columns. */
+.sd-overview-scroll > .sd-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    max-width: none;
+    padding: 4px clamp(8px, 1.4vw, 24px) 12px;
+}
+.sd-overview-scroll .sd-context { padding: 5px 8px; margin-bottom: 4px; }
+.sd-overview-scroll .sd-home {
+    min-height: min-content;
+    isolation: isolate;
+    background: #071321 !important;
+}
+.sd-overview-scroll .sd-home::before {
+    /* Machine Shop 03 by Oliksiy Yakovlyev, CC0, via Poly Haven. */
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+        linear-gradient(90deg, #06111dec 0%, #07152191 32%, #06131c94 67%, #06111dec 100%),
+        linear-gradient(0deg, #06111df7, transparent 65%),
+        url('/spark-machine-shop.webp') center 54% / cover no-repeat;
+}
+.sd-operations-grid {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(205px, 1fr) minmax(220px, 1.5fr) minmax(205px, 1fr);
+    align-items: center;
+    gap: clamp(8px, 1.4vw, 22px);
+    padding: clamp(10px, 2vh, 22px) 0;
+}
+.sd-operations-wing { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sd-operations-wing > section { min-width: 0; overflow-wrap: anywhere; }
+.sd-reactor-zone { min-width: 0; }
+.sd-operations-dock button { min-height: 38px; }
+.sd-home button:focus-visible { outline: 2px solid #a3ebff; outline-offset: 3px; }
+@media (max-width: 860px) {
+    .sd-operations-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .sd-reactor-zone { grid-column: 1 / -1; grid-row: 1; }
+    .sd-operations-wing { transform: none !important; }
+}
+@media (max-width: 510px) {
+    .sd-operations-grid { grid-template-columns: minmax(0, 1fr); }
+    .sd-overview-scroll .sd-home > header { flex-wrap: wrap; gap: 5px 10px; }
+    .sd-nav-actions { flex-wrap: wrap; justify-content: flex-end; }
+    .sd-primary-nav button { padding-inline: 8px; }
+}
+
+.sd-overview-scroll .sd-home::before {
+    background:
+        linear-gradient(90deg, #06111df5 2%, #071521bd 38%, #06131cca 64%, #06111df5 100%),
+        linear-gradient(0deg, #06111dfc, transparent 70%),
+        url('/spark-machine-shop.webp') center 54% / cover no-repeat;
+}
+.sd-command-lane-picker { display: none; }
+.sd-operations-grid {
+    grid-template-columns: minmax(200px,.9fr) minmax(210px,1.35fr) minmax(245px,1fr);
+    align-items: start;
+}
+.sd-reactor-zone { align-self: center; }
+.sd-command-session {
+    display: flex; flex-direction: column; gap: 10px; min-width: 0;
+    background: #0c1b29ef; border: 1px solid #31566c; border-radius: 12px; padding: 12px;
+}
+.sd-command-session h2 { margin: 0; color: #def2f7; font-size: 13px; }
+.sd-command-session > p { color: #a9becb; margin: 0; }
+.sd-command-session .spark-conversation-history {
+    margin: 0; max-height: min(34dvh, 300px); mask-image: none; overflow-wrap: anywhere;
+    scrollbar-width: thin; overscroll-behavior: contain;
+}
+.sd-command-bar {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px;
+    position: sticky; bottom: 0; z-index: 4; padding: 7px; background: #081623f7;
+    border: 1px solid #365c74; border-radius: 12px; box-shadow: 0 -10px 28px #06101a55;
+}
+.sd-command-bar .spark-conversation-composer { position: static; inset: auto; min-width: 0; }
+.sd-command-bar input { width: 100%; min-width: 0; padding: 8px 10px; }
+.sd-command-controls,.sd-command-lane-picker {
+    display: flex; flex-wrap: wrap; gap: 5px;
+}
+.sd-command-controls button,.sd-command-lane-picker button {
+    display: inline-flex; gap: 6px; align-items: center; justify-content: center;
+    min-height: 36px; min-width: 36px; padding: 4px 8px; border-radius: 7px;
+    border: 1px solid #385b71; background: #11283a; color: #cae6f1;
+}
+.sd-command-controls button[hidden] { display: none; }
+.sd-command-controls button:disabled { opacity: .45; }
+.sd-command-controls button[aria-pressed=true],.sd-command-lane-picker button[aria-pressed=true] {
+    background: #1a4156; border-color: #71b9d2; color: #e1f8ff;
+}
+@media (min-width: 861px) { .sd-command-lane-picker { display: none; } }
+@media (max-width: 860px) {
+    .sd-command-lane-picker { margin-top: 8px; position: relative; z-index: 3; }
+    .sd-operations-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    .sd-reactor-zone { grid-column: 1; grid-row: 1; }
+    .sd-operations-grid[data-lane=session] .sd-systems-wing,
+    .sd-operations-grid[data-lane=systems] .sd-session-wing { display: none; }
+}
+@media (max-width: 510px) {
+    .sd-operations-grid { grid-template-columns: minmax(0,1fr); }
+    .sd-command-bar { grid-template-columns: minmax(0,1fr); }
+    .sd-command-controls { justify-content: flex-end; }
+}
+
+.sd-command-session > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sd-command-session > header button { color: #a8dcec; font-size: 11px; padding: 4px 5px; }
+.sd-knowledge-switch { display: flex; gap: 6px; margin-bottom: 10px; }
+.sd-knowledge-switch button { padding: 8px 13px; border: 1px solid #385b71; border-radius: 7px; }
+.sd-knowledge-switch button[aria-pressed=true] { background: #204057; color: #ecfbff; }
+.sd-knowledge-graph { height: clamp(260px, 65dvh, 650px); overflow: hidden; background: #081624; border: 1px solid #31566c; border-radius: 12px; }
+
+/* Command desk: a quiet stage, telemetry rail, and a single session inspector. */
+.sd-overview-scroll .sd-home::before {
+    background:
+        radial-gradient(ellipse at 50% 45%, #0c344577, #060e18ed 70%),
+        linear-gradient(0deg, #060e18 8%, #060e188c 70%),
+        url('/spark-machine-shop.webp') center 54% / cover no-repeat;
+}
+.sd-operations-grid .sd-reactor-zone {
+    border-radius: 50%;
+    background: radial-gradient(ellipse, #22556b36, transparent 69%);
+}
+.sd-command-session {
+    padding: 14px;
+    gap: 12px;
+    background: linear-gradient(155deg, #122534fa, #0b1722fa);
+    border: 1px solid #36586a;
+}
+.sd-session-state { color: #bdcbd4; font-size: 11px; }
+.sd-session-state[data-ready=true] { color: #96eadb; }
+.sd-session-switch { display: grid; grid-template-columns: 1.15fr .85fr 1fr; gap: 3px; background: #07131d; padding: 3px; border-radius: 8px; }
+.sd-command-session .sd-session-switch button {
+    min-width: 0; min-height: 36px; padding: 4px; border-radius: 6px; color: #aec4d1;
+    font-size: clamp(10px, 1vw, 12px);
+}
+.sd-command-session .sd-session-switch button[aria-pressed=true] { color: #e6f9ff; background: #214358; }
+.sd-session-switch button span { color: #ffd394; }
+.sd-session-body { min-height: 125px; max-height: min(44dvh, 390px); overflow-y: auto; overscroll-behavior: contain; }
+.sd-command-session .sd-session-body .spark-conversation-history { max-height: none; overflow: visible; }
+.sd-session-body > p,.sd-session-approvals p { color: #b8cbd6; margin: 6px 0; }
+.sd-session-timeline { list-style: none; padding: 0 2px 0 8px; margin: 0; border-left: 1px solid #426579; }
+.sd-session-timeline li { position: relative; padding: 6px 4px 10px; }
+.sd-session-timeline li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #82dbe5; position: absolute; left: -11px; top: 12px; }
+.sd-session-timeline li span { color: #9bdde8; font-size: 11px; font-weight: 650; }
+.sd-session-timeline time { float: right; color: #adc4d1; font-size: 10px; font-variant-numeric: tabular-nums; }
+.sd-session-timeline p { margin: 3px 0 0; color: #d9e6ee; }
+.sd-system-audio {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border: 1px solid #375770; border-radius: 10px; background: #101e2dee;
+}
+.sd-system-audio > div { display: grid; gap: 2px; }
+.sd-system-audio span { color: #b6ccd9; font-size: 11px; }
+.sd-system-audio button,.sd-session-approvals button {
+    border: 1px solid #3f6374; border-radius: 6px; padding: 5px 8px; color: #bbecf3; background: #132b3a;
+}
+.sd-session-approvals button { margin-top: 5px; }
+
+.sd-session-body:has(.spark-conversation-history) { overflow: hidden; }
+.sd-command-session .sd-session-body .spark-conversation-history {
+    max-height: min(44dvh, 390px); overflow-y: auto;
+}

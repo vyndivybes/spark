@@ -295,6 +295,7 @@ app.whenReady().then(async () => {
             throw new Error('Experience launch is only available from the SPARK cockpit.');
         return name==='whatsapp' ? whatsappWindow.open() : experienceManager.open(name);
     });
+
     ipcMain.handle('spark:open-grounding-source', async (event, url) => {
         // Never load third-party webpages into the privileged SPARK
         // Electron renderer. Open only HTTPS sources in user's browser.
@@ -403,6 +404,12 @@ app.whenReady().then(async () => {
                 mainWindow.center();
             }
             miniBotActive = false;
+        }
+    });
+
+    ipcMain.on('window-fullscreen', (event) => {
+        if (mainWindow && event.sender === mainWindow.webContents) {
+            mainWindow.setFullScreen(!mainWindow.isFullScreen());
         }
     });
 
